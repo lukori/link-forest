@@ -71,11 +71,26 @@ function crown(det) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); return g;
 }
 function pineTrunk() {
-  const P3 = [], I = []; const tube = (pts, r0, r1) => { const c = new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), n = 7, s = 7, b = P3.length / 3; for (let i = 0; i <= n; i++) { const t = i / n, o = c.getPoint(t), r = r0 + (r1 - r0) * t; for (let j = 0; j < s; j++) P3.push(o.x + Math.cos(j / s * 6.283) * r, o.y, o.z + Math.sin(j / s * 6.283) * r); } for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) { const a = b + i * s + j, d = b + i * s + (j + 1) % s; I.push(a, a + s, d, d, a + s, d + s); } };
+  const P3 = [], I = [], A = []; const tube = (pts, r0, r1) => { const c = new THREE.CatmullRomCurve3(pts.map(a => new THREE.Vector3(...a))), n = 7, s = 7, b = P3.length / 3; for (let i = 0; i <= n; i++) { const t = i / n, o = c.getPoint(t), r = r0 + (r1 - r0) * t; for (let j = 0; j < s; j++) { P3.push(o.x + Math.cos(j / s * 6.283) * r, o.y, o.z + Math.sin(j / s * 6.283) * r); A.push(Math.cos(j / s * 6.283), Math.sin(j / s * 6.283)); } } for (let i = 0; i < n; i++) for (let j = 0; j < s; j++) { const a = b + i * s + j, d = b + i * s + (j + 1) % s; I.push(a, a + s, d, d, a + s, d + s); } };
   tube([[0, -.3, 0], [.12, 2, .1], [-.15, 4, 0], [.2, 5.6, 0]], .27, .15); tube([[.1, 5, 0], [.4, 6, .1], [.5, 7, 0]], .15, .06); tube([[0, 4.6, 0], [-.6, 5.7, .5], [-1.1, 6.5, .9]], .1, .04); tube([[.1, 5, 0], [1, 5.8, -.5], [1.8, 6.4, -.9]], .1, .04);
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.setIndex(I); g.computeVertexNormals(); return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.setAttribute('au', new THREE.Float32BufferAttribute(A, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
 const giveWay = 'transformed.xz*=mix(.04,1.,smoothstep(.35,1.5,length(instanceMatrix[3].xz-cameraPosition.xz)));';   // trees give way to the visitor
+// brown bark: grooves running up the trunk (sampled on a circle, so there is no seam)
+function barkMat() {
+  const m = new THREE.MeshLambertMaterial();
+  m.onBeforeCompile = s => {
+    s.vertexShader = 'attribute vec2 au; varying vec3 vB; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vB=vec3(au,position.y); vS=instanceMatrix[3].x*3.1+instanceMatrix[3].z; ${giveWay}`);
+    s.fragmentShader = 'varying vec3 vB; varying float vS;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', `vec2 q=normalize(vB.xy); float y=vB.z, fade=1.-smoothstep(16.,42.,vFogDepth);
+      vec2 w=vec2(vn(vec2(y*1.6,vS))-.5,vn(vec2(y*1.3,vS+9.))-.5)*.5; float g1=vn((q+w)*4.5+vec2(y*.22,vS)), g2=vn((q+w*.6)*12.+vec2(y*.7,-vS));
+      float groove=smoothstep(.30,.48,g1), line=smoothstep(.28,.45,g2);
+      float sh=mix(.8,(.42+.58*groove)*(.62+.38*line),fade)*(.8+.4*vn(vec2(y*.6,vS)));
+      diffuseColor.rgb=mix(vec3(.20,.085,.036),vec3(.25,.135,.07),g1)*sh*1.25;`)
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(.4,1.,fF);');
+  };
+  return m;
+}
 function cypressMat() {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = s => {
@@ -121,7 +136,7 @@ export function buildWorld(scene) {
   }
   const cm = cypressMat(), tm = new THREE.MeshLambertMaterial({ color: 0x161616 }); tm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + giveWay); };
   const MN = 900, MF = 2600, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .28, 1.4, 6, 1, true).translate(0, .1, 0), tm, MN * 3); tr.frustumCulled = false; scene.add(tr);
-  for (const K of kinds) { const mk = (g, n, sh) => { const o = new THREE.InstancedMesh(g, cm, n); o.frustumCulled = false; o.castShadow = sh; o.setColorAt(0, new THREE.Color()); scene.add(o); return o; }; if (K.pine) { K.near = mk(crown(3), 200, true); K.far = mk(crown(1), 400, false); K.trunk = new THREE.InstancedMesh(pineTrunk(), new THREE.MeshLambertMaterial({ color: new THREE.Color(.12, .115, .08) }), 600); K.trunk.frustumCulled = false; K.trunk.castShadow = true; scene.add(K.trunk); } else { K.near = mk(cypress(20, 12, K.v * 2 + 1), MN, true); K.far = mk(cypress(6, 6, K.v * 2 + 1), MF, false); } }
+  for (const K of kinds) { const mk = (g, n, sh) => { const o = new THREE.InstancedMesh(g, cm, n); o.frustumCulled = false; o.castShadow = sh; o.setColorAt(0, new THREE.Color()); scene.add(o); return o; }; if (K.pine) { K.near = mk(crown(3), 200, true); K.far = mk(crown(1), 400, false); K.trunk = new THREE.InstancedMesh(pineTrunk(), barkMat(), 600); K.trunk.frustumCulled = false; K.trunk.castShadow = true; scene.add(K.trunk); } else { K.near = mk(cypress(20, 12, K.v * 2 + 1), MN, true); K.far = mk(cypress(6, 6, K.v * 2 + 1), MF, false); } }
   let lx = 1e9, lz = 0, la = 0, lf = 0; const dir = new THREE.Vector3();
   W.cull = cam => {                            // only what the camera can see; close trees in detail
     cam.getWorldDirection(dir); const a = Math.atan2(dir.x, dir.z); if (Math.abs(cam.position.x - lx) + Math.abs(cam.position.z - lz) < .4 && Math.abs(a - la) < .04 && lf === cam.fov * cam.aspect) return; lx = cam.position.x; lz = cam.position.z; la = a; lf = cam.fov * cam.aspect;
