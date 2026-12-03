@@ -58,7 +58,7 @@ canvas.addEventListener('pointermove', e => {
 });
 const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); } } };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
-canvas.addEventListener('wheel', e => { e.preventDefault(); begin(); if (ui.modal()) return; const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY), m = e.deltaMode === 1 ? 16 : 1; if (ay > ax * .5) glide = Math.max(-6, Math.min(9, glide - e.deltaY * m * .022)); if (ax > ay * .5) glideX = Math.max(-6, Math.min(6, glideX + e.deltaX * m * .022)); }, { passive: false });
+canvas.addEventListener('wheel', e => { e.preventDefault(); begin(); if (ui.modal()) return; const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY), m = (e.deltaMode === 1 ? 16 : 1) * (e.webkitDirectionInvertedFromDevice ? -1 : 1); if (ay > ax * .5) glide = Math.max(-6, Math.min(9, glide - e.deltaY * m * .022)); if (ax > ay * .5) glideX = Math.max(-2.6, Math.min(2.6, glideX + e.deltaX * m * .0165 * P.turn / 1.3)); }, { passive: false });
 
 if (matchMedia('(hover:none)').matches) $('help').textContent = 'צד שמאל ללכת, צד ימין להסתכל';
 const ui = new UI({ store, cards, goTo,
@@ -72,11 +72,11 @@ function step(dt) {
     pos.x = D.x0 + (D.x - D.x0) * e; pos.z = D.z0 + (D.z - D.z0) * e; const a = D.y0 + wrap(D.go - D.y0) * s(0, .4); cy = a + wrap(D.end - a) * s(.5, 1); cp = D.p0 + (D.pe - D.p0) * s(0, .6); v = 1.5 * Math.sin(D.k * Math.PI); want = D.k < .58 ? Math.min(1, D.d / 16) : 0; if (D.k >= 1) drift = null;
   } else {
     const on = !ui.modal(), k = n => on && keys.has(n) ? 1 : 0, top = (sprint = on && joy.y < -.9 ? Math.min(1, sprint + dt / 1.6) : 0, k('run') ? P.run : P.walk + (P.run - P.walk) * sprint), fx = k('f') - k('b') + (on ? -joy.y : 0), sx = k('r') - k('l'), tn = k('tr') - k('tl') + (on ? joy.x * .7 : 0);
-    turn += (tn - turn) * Math.min(1, dt * 5); cy -= turn * P.turn * dt; speed += (fx * top - speed) * Math.min(1, dt * 3.5); side += (sx * top * .8 - side) * Math.min(1, dt * 3.5); glide *= Math.exp(-dt * 1.8); glideX *= Math.exp(-dt * 1.8); v = speed + glide; const lat = side + glideX; { const q = Math.max(0, Math.min(1, (v - P.walk * 1.1) / Math.max(1, P.run * .92 - P.walk * 1.1))); want = q * q * (3 - 2 * q); }
+    turn += (tn - turn) * Math.min(1, dt * 5); cy -= (turn * P.turn + glideX) * dt; speed += (fx * top - speed) * Math.min(1, dt * 3.5); side += (sx * top * .8 - side) * Math.min(1, dt * 3.5); glide *= Math.exp(-dt * 1.8); glideX *= Math.exp(-dt * 5); v = speed + glide; const lat = side; { const q = Math.max(0, Math.min(1, (v - P.walk * 1.1) / Math.max(1, P.run * .92 - P.walk * 1.1))); want = q * q * (3 - 2 * q); }
     const s = Math.sin(cy), c = Math.cos(cy), ox = pos.x, oz = pos.z, go = Math.hypot(v, lat) * dt; pos.x += (-s * v + c * lat) * dt; pos.z += (-c * v - s * lat) * dt; world.collide(pos, .25 - squeeze);
     squeeze = go > .01 && Math.hypot(pos.x - ox, pos.z - oz) < go * .5 ? Math.min(.75, squeeze + dt * 1.6) : Math.max(0, squeeze - dt * .4);   // stuck against trunks: slip between them
   }
-  pos.y += (Math.max(height(pos.x, pos.z), waterAt(pos.x, pos.z) - (drift ? 0 : .35)) - pos.y) * Math.min(1, dt * 8); const m = Math.min(1, Math.hypot(v, side + glideX) / 3); bob += dt * 4.2 * m;
+  pos.y += (Math.max(height(pos.x, pos.z), waterAt(pos.x, pos.z) - (drift ? 0 : .35)) - pos.y) * Math.min(1, dt * 8); const m = Math.min(1, Math.hypot(v, side) / 3); bob += dt * 4.2 * m;
   // speed lifts you a little off the ground; stopping lets you down (a soft spring without bounce)
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
   camera.position.set(pos.x, pos.y + P.eye + air + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); camera.rotation.set(cp - air * .022 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
