@@ -9,7 +9,7 @@ const local = {
 };
 const dataURL = f => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error('לא הצלחתי לקרוא את הקובץ')); r.readAsDataURL(f); });
 
-const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'audio/mpeg': 'mp3' };
+const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif', 'application/pdf': 'pdf', 'audio/mpeg': 'mp3' };
 const head = { apikey: KEY, ...(KEY.startsWith('ey') ? { Authorization: 'Bearer ' + KEY } : {}) }, json = { ...head, 'Content-Type': 'application/json' };
 const pub = n => n && !/^https?:/.test(n) ? `${BASE}/storage/v1/object/public/files/${n}` : n;
 const fix = c => ({ ...c, file: pub(c.file), img: pub(c.img) });
@@ -22,12 +22,12 @@ const cloud = {
     let url = (item.url || '').trim(), file = '', img = '', title = ''; if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
     if (url) { try { if (!/^https?:$/.test(new URL(url).protocol)) throw 0; } catch { throw new Error('הקישור לא תקין'); } }
     if (item.file) {
-      const ext = EXT[item.file.type]; if (!ext) throw new Error('סוג הקובץ לא נתמך'); file = `${crypto.randomUUID()}.${ext}`;
+      const ext = EXT[item.file.type]; if (!ext) throw new Error(/^video/.test(item.file.type) ? 'סרטונים רק כקישור' : 'סוג הקובץ לא נתמך'); file = `${crypto.randomUUID()}.${ext}`;
       const r = await fetch(`${BASE}/storage/v1/object/files/${file}`, { method: 'POST', headers: { ...head, 'Content-Type': item.file.type }, body: item.file }); if (!r.ok) throw new Error('הקובץ לא עלה');
       if (item.file.type.startsWith('image/')) img = file; title = (item.fileName || '').replace(/\.[^.]+$/, '');
     }
     if (url) { try { const p = await call('/functions/v1/preview', { url }); title = title || p.title; img = img || p.img; } catch { /* a card without a preview is fine */ } title = title || new URL(url).hostname; }
-    const key = crypto.randomUUID() + crypto.randomUUID(), c = await call('/rest/v1/rpc/add_card', { p: { name: item.name, topic: item.topic || '', note: item.note || '', title: (title || 'ללא שם').slice(0, 120), url, file, img, x: item.x, z: item.z, rot: item.rot }, p_key: key });
+    const key = crypto.randomUUID() + crypto.randomUUID(), c = await call('/rest/v1/rpc/add_card', { p: { name: item.name, topic: item.topic || '', note: item.note || '', thoughts: item.thoughts || '', title: (title || 'ללא שם').slice(0, 120), url, file, img, x: item.x, z: item.z, rot: item.rot }, p_key: key });
     localStorage.setItem('forest-keys', JSON.stringify({ ...keys(), [c.id]: key })); return fix(c);
   },
   async remove(id) { if (await call('/rest/v1/rpc/remove_card', { p_id: id, p_key: keys()[id] || '' }) !== true) throw new Error('אפשר למחוק רק כרטיס שהוספת מהדפדפן הזה'); const k = keys(); delete k[id]; localStorage.setItem('forest-keys', JSON.stringify(k)); },

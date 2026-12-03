@@ -1,21 +1,24 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=21">
+<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=22">
 <script>if(location.protocol==='file:')addEventListener('DOMContentLoaded',()=>{document.body.classList.add('loaded');document.getElementById('help').textContent='היער צריך שרת קטן: לחיצה כפולה על הקובץ ״לפתוח את היער״ שבתיקייה.'})</script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./js/params.js":"./js/params.js?v=21","./js/world.js":"./js/world.js?v=21","./js/cards.js":"./js/cards.js?v=21","./js/ui.js":"./js/ui.js?v=21","./js/store.js":"./js/store.js?v=21","./js/config.js":"./js/config.js?v=21"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./js/params.js":"./js/params.js?v=22","./js/world.js":"./js/world.js?v=22","./js/cards.js":"./js/cards.js?v=22","./js/ui.js":"./js/ui.js?v=22","./js/store.js":"./js/store.js?v=22","./js/config.js":"./js/config.js?v=22"}}</script>
 <canvas id="c" aria-label="יער ברושים"></canvas><div id="fade"></div>
 <p id="help">חצים ללכת, גרירה להסתכל</p><p id="say" role="status"></p>
 <button id="menu" aria-label="רשימה" aria-controls="list" aria-expanded="true"><i></i><i></i></button>
-<nav id="list"><div id="find"><input id="search" type="search" placeholder="חיפוש" aria-label="חיפוש ברשימה"><div id="modes" role="group" aria-label="לפי מה לחפש"><button data-mode="all" aria-pressed="true">הכול</button><button data-mode="name" aria-pressed="false">שם</button><button data-mode="topic" aria-pressed="false">נושא</button></div><div id="picks"></div></div><p id="none" hidden>לא נמצא</p><ul id="items"></ul><button id="add">להוסיף</button></nav>
-<div id="form-wrap" class="modal" hidden><form id="form" novalidate><button type="button" id="form-x" class="x" aria-label="לסגור">×</button>
+<nav id="list"><div id="find"><input id="search" type="search" placeholder="חיפוש" aria-label="חיפוש ברשימה"><div id="modes" role="group" aria-label="לפי מה לחפש"><button data-mode="all" aria-pressed="true">הכול</button><button data-mode="name" aria-pressed="false">שם</button><button data-mode="topic" aria-pressed="false">נושא</button></div><div id="picks"></div></div><p id="none" hidden>לא נמצא</p><ul id="items"></ul></nav>
+<button id="add" aria-label="להוסיף כרטיס" title="להוסיף כרטיס"><i></i><i></i></button>
+<div id="form-wrap" class="modal" hidden><form id="form" novalidate aria-label="כרטיס חדש"><button type="button" id="form-x" class="x" aria-label="לסגור">×</button>
 <label>שם<input id="f-name" maxlength="60" autocomplete="name"></label>
 <label>קישור<input id="f-url" dir="ltr" inputmode="url" autocomplete="off"></label>
-<label id="drop"><input id="f-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf,video/mp4,video/webm,video/quicktime,audio/mpeg"><span id="drop-t">או קובץ: תמונה, סרטון, PDF</span><button id="drop-x" type="button" aria-label="להסיר קובץ" hidden>×</button></label>
+<div id="up"><p>עדיף קישור. המקום לקבצים קטן, וסרטונים אפשר להוסיף רק כקישור.</p>
+<label id="drop"><input id="f-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf,audio/mpeg"><span id="drop-t"></span><button id="drop-x" type="button" aria-label="להסיר קובץ" hidden>×</button></label></div>
 <label>נושא<input id="f-topic" maxlength="40" list="topics" autocomplete="off"><datalist id="topics"></datalist></label>
-<label>כמה מילים<textarea id="f-note" rows="2" maxlength="220"></textarea></label>
+<label>תיאור קצר, על הכרטיס<textarea id="f-note" rows="1" maxlength="220"></textarea></label>
+<label>מחשבות<textarea id="f-thoughts" rows="4" maxlength="600" dir="auto"></textarea></label>
 <footer><button id="f-go">להוסיף</button><p id="f-err" role="alert"></p></footer></form></div>
 <div id="view" class="modal" hidden><button id="view-x" class="x" aria-label="לסגור">×</button><figure><div id="view-body"></div><figcaption id="view-cap"></figcaption></figure></div>
 <div id="debug" dir="ltr" hidden></div>
-<script type="module" src="js/main.js?v=21"></script>
+<script type="module" src="js/main.js?v=22"></script>
 </html>

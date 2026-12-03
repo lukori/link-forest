@@ -8,10 +8,10 @@ from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, 'data'); FILES = os.path.join(DATA, 'files'); DB = os.path.join(DATA, 'items.json')
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8801
-MAX = 40 * 1024 * 1024
+MAX = 10 * 1024 * 1024
 LOCK = threading.Lock()
 EXT = {'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif', 'image/avif': 'avif',
-       'application/pdf': 'pdf', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'audio/mpeg': 'mp3'}
+       'application/pdf': 'pdf', 'audio/mpeg': 'mp3'}
 os.makedirs(FILES, exist_ok=True)
 
 def load():
@@ -93,7 +93,7 @@ def make(d):
         title = title or t; img = img or i
     if url and not title: title = urllib.parse.urlparse(url).hostname
     return dict(id=uuid.uuid4().hex[:10], name=name, title=title or 'ללא שם', url=url, file=file, img=img,
-                topic=str(d.get('topic') or '').strip()[:40], note=str(d.get('note') or '').strip()[:220], x=num(d.get('x'), 150), z=num(d.get('z'), 150), rot=num(d.get('rot'), 7),
+                topic=str(d.get('topic') or '').strip()[:40], note=str(d.get('note') or '').strip()[:220], thoughts=str(d.get('thoughts') or '').strip()[:600], x=num(d.get('x'), 150), z=num(d.get('z'), 150), rot=num(d.get('rot'), 7),
                 date=datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds'))
 
 class H(SimpleHTTPRequestHandler):

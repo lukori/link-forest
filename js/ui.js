@@ -21,7 +21,7 @@ export class UI {
   }
   // modes: all (free text over everything), name, topic
   setMode(m) { this.mode = m; $('search').value = ''; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === m); this.refresh(); }
-  match(it) { const q = norm($('search').value), f = { name: it.name, topic: it.topic, all: [it.title, it.name, it.topic, it.note, it.url, fdate(it.date)].join(' ') }[this.mode]; return !q || q.split(' ').every(w => norm(f).includes(w)); }
+  match(it) { const q = norm($('search').value), f = { name: it.name, topic: it.topic, all: [it.title, it.name, it.topic, it.note, it.thoughts, it.url, fdate(it.date)].join(' ') }[this.mode]; return !q || q.split(' ').every(w => norm(f).includes(w)); }
   refresh() {
     const all = this.app.cards.list, pick = $('picks'); pick.replaceChildren(); $('topics').replaceChildren(...[...new Set(all.map(c => c.it.topic).filter(Boolean))].sort().map(t => Object.assign(document.createElement('option'), { value: t })));
     if (this.mode !== 'all') { const n = new Map(); for (const c of all) { const v = c.it[this.mode]; if (v) n.set(v, (n.get(v) || 0) + 1); } const cur = $('search').value; for (const [v, k] of [...n].sort((a, b) => b[1] - a[1])) { const b = document.createElement('button'); b.textContent = v; b.setAttribute('aria-pressed', cur === v); b.onclick = () => { $('search').value = cur === v ? '' : v; this.refresh(); }; pick.append(b); } if (!n.size) pick.textContent = this.mode === 'topic' ? 'עוד אין נושאים' : ''; }
@@ -36,23 +36,23 @@ export class UI {
   plant() { if (this.app.store.readOnly) return; $('form-wrap').hidden = false; $('f-err').textContent = ''; $('f-name').value ||= localStorage.getItem('forest-name') || ''; ($('f-name').value ? $('f-url') : $('f-name')).focus(); }
   form() {
     const form = $('form'), drop = $('drop'), inp = $('f-file'); this.file = null;
-    const show = () => { $('drop-t').textContent = this.file ? this.file.name : 'או קובץ: תמונה, סרטון, PDF'; $('drop-x').hidden = !this.file; };
-    const take = f => { if (f.size > 40e6) { $('f-err').textContent = 'הקובץ גדול מ־40 מ״ב'; return; } this.file = f; $('f-err').textContent = ''; show(); };
-    inp.onchange = () => inp.files[0] && take(inp.files[0]); $('drop-x').onclick = e => { e.preventDefault(); this.file = null; inp.value = ''; show(); };
+    const show = () => { $('drop-t').textContent = this.file ? this.file.name : 'לצרף תמונה, PDF או שמע'; $('drop-x').hidden = !this.file; };
+    const take = f => { const bad = /^video\//.test(f.type) || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name) ? 'סרטונים אפשר להוסיף רק כקישור' : !/^(image\/(jpeg|png|webp|gif|avif)|application\/pdf|audio\/mpeg)$/.test(f.type) ? 'סוג הקובץ לא נתמך' : f.size > (/^image\/(jpeg|png|webp)$/.test(f.type) ? 40e6 : 10e6) ? 'הקובץ גדול מ־10 מ״ב, עדיף קישור' : ''; if (bad) { $('f-err').textContent = bad; inp.value = ''; return; } this.file = f; $('f-err').textContent = ''; show(); };
+    show(); inp.onchange = () => inp.files[0] && take(inp.files[0]); $('drop-x').onclick = e => { e.preventDefault(); this.file = null; inp.value = ''; show(); };
     addEventListener('dragover', e => { e.preventDefault(); if ($('form-wrap').hidden) this.plant(); drop.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
     addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (this.app.store.readOnly) return; const f = e.dataTransfer.files[0]; if (f) take(f); else { const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'); if (u) $('f-url').value = u.trim(); } });
     addEventListener('paste', e => { if (this.app.store.readOnly) return; const f = [...(e.clipboardData?.files || [])][0]; if (f) { if ($('form-wrap').hidden) this.plant(); take(f); return; } const x = (e.clipboardData?.getData('text') || '').trim(); if ($('form-wrap').hidden && /^https?:\/\//.test(x)) { this.plant(); $('f-url').value = x; } });
     form.onsubmit = async e => {
       e.preventDefault(); const name = $('f-name').value.trim(), url = $('f-url').value.trim(), err = $('f-err'); if (!name) { err.textContent = 'חסר שם'; $('f-name').focus(); return; } if (!url && !this.file) { err.textContent = 'צריך קישור או קובץ'; $('f-url').focus(); return; }
       const b = $('f-go'); b.disabled = true; localStorage.setItem('forest-name', name);
-      try { let file, fileName; if (this.file) { fileName = this.file.name; file = await pack(this.file); } await this.app.plant({ name, url, topic: $('f-topic').value.trim(), note: $('f-note').value.trim(), file, fileName }); $('f-url').value = $('f-topic').value = $('f-note').value = inp.value = ''; this.file = null; show(); this.closeAll(); }
+      try { let file, fileName; if (this.file) { fileName = this.file.name; file = await pack(this.file); } await this.app.plant({ name, url, topic: $('f-topic').value.trim(), note: $('f-note').value.trim(), thoughts: $('f-thoughts').value.trim(), file, fileName }); $('f-url').value = $('f-topic').value = $('f-note').value = $('f-thoughts').value = inp.value = ''; this.file = null; show(); this.closeAll(); }
       catch (x) { err.textContent = x.message; } b.disabled = false;
     };
   }
 }
 // photos are scaled down before upload; everything else goes as is
 async function pack(f) {
-  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 9e5) return f;
-  const b = await createImageBitmap(f), s = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
-  return new Promise(r => c.toBlob(x => r(x || f), 'image/jpeg', .86));
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 4e5) return f;
+  const b = await createImageBitmap(f), s = Math.min(1, 1600 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(x => r(x || f), 'image/jpeg', .84));
 }
