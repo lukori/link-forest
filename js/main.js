@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { P, DEF, DEBUG, setParam } from './params.js';
 import { buildWorld, height, waterAt } from './world.js';
+import { Toad } from './toad.js';
 import { Tramps } from './tramp.js';
 import { Cards } from './cards.js';
 import { store } from './store.js';
@@ -27,7 +28,7 @@ const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value
       float gr=clamp((c0.g-c0.b)/max(L,.002)*1.3,0.,1.); vec3 c=mix(blue,leaf,clamp((.22+gr*.78)*green,0.,1.2));
       c=mix(vec3(l),c,tone); c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.+.3*life)); s.a=mix(1.,s.a,min(1.,life+step(s.a,.02))); gl_FragColor=vec4(mix(srgb(c0),c,clamp(s.a,0.,1.)),1.); }` });
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(grade);
-const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); cards.keepOff = tramps.list;
+const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); cards.keepOff = tramps.list; const toad = new Toad(scene, world);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 68 : 52; const o = w >= 700 && !document.body.classList.contains('closed') ? 116 : 0; camera.setViewOffset(w, h, o, 0, w, h); world.flies.material.uniforms.uPx.value = ratio * h / 900; }
 
 // ---------- state ----------
@@ -77,7 +78,7 @@ function leap(dt) {
   if (J.t.hold !== undefined) { delete J.t.hold; J.up = 1; }
   const u = (J.k - PRE) / T, w = Math.abs(1 - u); if (u >= 2) { pos.x = J.x; pos.z = J.z; jump = null; J.up = 0; kneeV = -2.6; world.clearAir = 1; return 0; }
   J.y = J.H * (1 - Math.pow(w, 2.2)) + J.y0 * Math.max(0, 1 - u * 6) + .3 * Math.max(0, 1 - u); const e = s(.75, 1.95, u); pos.x = J.x0 + (J.x - J.x0) * e; pos.z = J.z0 + (J.z - J.z0) * e;
-  { const y = J.yaw * s(.1, 1, u); cy += y - J.yd; J.yd = y; } const look = s(.18, .85, u) * (1 - s(1.1, 1.85, u)) * J.tilt; world.clearAir = 1 - .45 * s(.2, .9, u) * (1 - s(1.1, 1.8, u)); return look;
+  { const y = J.yaw * s(.1, 1, u); cy += y - J.yd; J.yd = y; } const look = s(.18, .85, u) * (1 - s(1.1, 1.85, u)) * J.tilt; world.clearAir = 1 - .62 * s(.2, .9, u) * (1 - s(1.1, 1.8, u)); return look;
 }
 function step(dt) {
   t += dt; let v = 0, want = 0, look = 0; tramps.update(dt);
@@ -96,6 +97,7 @@ function step(dt) {
   // speed lifts you a little off the ground; stopping lets you down (a soft spring without bounce)
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
   camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
+  toad.update(dt, pos, cy, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), !jump && !drift && Math.abs(v) < 2.5);
   world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
 }
 let last = performance.now(), slow = 0, fps = 60, fn = 0;
@@ -107,7 +109,7 @@ if (DEBUG) {
   for (const k in DEF) { const r = document.createElement('div'), n = document.createElement('span'), show = () => n.textContent = k + ' ' + P[k]; for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.onclick = () => { setParam(k, d); show(); }; r.append(b); } r.append(n); show(); el.append(r); }
   const b = document.createElement('button'); b.textContent = 'copy link'; b.onclick = () => navigator.clipboard.writeText(location.href); el.append(b); setInterval(() => out.textContent = `fps ${fps.toFixed(0)} · px ${ratio.toFixed(2)} · tris ${renderer.info.render.triangles / 1e3 | 0}k`, 500);
 }
-window.__f = { pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = height(o.x, o.z); } }, get state() { return { air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift }; } };
+window.__f = { toad, pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = height(o.x, o.z); } }, get state() { return { air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift }; } };
 addEventListener('resize', resize); resize();
 await Promise.all(['600 40px Assistant', '400 30px Assistant'].map(x => document.fonts.load(x, 'אבג abc')));
 try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } ui.refresh(); ui.ready();
