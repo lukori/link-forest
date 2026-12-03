@@ -1,0 +1,58 @@
+// The list, the planting form, the viewer.
+import { fdate } from './cards.js';
+const $ = id => document.getElementById(id);
+const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0591-\u05c7\u0300-\u036f"'״׳]/g, '').replace(/\s+/g, ' ').trim();   // ignores case, nikud and quotes
+export class UI {
+  constructor(app) {
+    this.app = app; this.mode = 'all'; $('search').oninput = () => this.refresh(); for (const b of document.querySelectorAll('[data-mode]')) b.onclick = () => this.setMode(b.dataset.mode); $('add').onclick = () => this.plant(); $('form-x').onclick = $('view-x').onclick = () => this.closeAll(); $('menu').onclick = () => this.toggle();
+    for (const m of ['form-wrap', 'view']) $(m).addEventListener('pointerdown', e => { if (e.target.id === m) this.closeAll(); });
+    if (innerWidth < 700) this.toggle(false); this.form();
+  }
+  modal() { return !$('form-wrap').hidden || !$('view').hidden; }
+  closeAll() { $('form-wrap').hidden = $('view').hidden = true; $('view-body').replaceChildren(); }
+  toggle(on) { const closed = document.body.classList.toggle('closed', on === undefined ? undefined : !on); $('menu').setAttribute('aria-expanded', !closed); dispatchEvent(new Event('resize')); }
+  ready() { if (this.app.store.readOnly) $('add').hidden = true; }
+  say(t) { const e = $('say'); e.textContent = t; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+  openItem(it) {
+    if (it.url) { window.open(it.url, '_blank', 'noopener'); return; }
+    const ext = (it.file || '').split('.').pop(); let m;
+    if (/^(mp4|webm|mov)$/.test(ext)) { m = document.createElement('video'); m.controls = m.autoplay = true; } else if (ext === 'mp3') { m = document.createElement('audio'); m.controls = true; } else if (ext === 'pdf') m = document.createElement('iframe'); else { m = document.createElement('img'); m.alt = it.title; }
+    m.src = it.file; $('view-body').replaceChildren(m); $('view-cap').textContent = [it.title, it.name, fdate(it.date)].join(' · '); $('view').hidden = false;
+  }
+  // modes: all (free text over everything), name, topic
+  setMode(m) { this.mode = m; $('search').value = ''; for (const b of document.querySelectorAll('[data-mode]')) b.setAttribute('aria-pressed', b.dataset.mode === m); this.refresh(); }
+  match(it) { const q = norm($('search').value), f = { name: it.name, topic: it.topic, all: [it.title, it.name, it.topic, it.note, it.url, fdate(it.date)].join(' ') }[this.mode]; return !q || q.split(' ').every(w => norm(f).includes(w)); }
+  refresh() {
+    const all = this.app.cards.list, pick = $('picks'); pick.replaceChildren(); $('topics').replaceChildren(...[...new Set(all.map(c => c.it.topic).filter(Boolean))].sort().map(t => Object.assign(document.createElement('option'), { value: t })));
+    if (this.mode !== 'all') { const n = new Map(); for (const c of all) { const v = c.it[this.mode]; if (v) n.set(v, (n.get(v) || 0) + 1); } const cur = $('search').value; for (const [v, k] of [...n].sort((a, b) => b[1] - a[1])) { const b = document.createElement('button'); b.textContent = v; b.setAttribute('aria-pressed', cur === v); b.onclick = () => { $('search').value = cur === v ? '' : v; this.refresh(); }; pick.append(b); } if (!n.size) pick.textContent = this.mode === 'topic' ? 'עוד אין נושאים' : ''; }
+    const ul = $('items'), el = (t, c, x) => { const e = document.createElement(t); e.className = c; e.textContent = x; return e; }; ul.replaceChildren();
+    for (const c of all.filter(c => this.match(c.it)).sort((a, b) => b.it.date < a.it.date ? -1 : 1)) {
+      const it = c.it, li = document.createElement('li'), b = document.createElement('button'), ti = el('span', 't', it.title); b.className = 'go'; ti.dir = 'auto'; b.append(ti, el('span', 'n', it.topic ? it.name + ' · ' + it.topic : it.name)); b.onclick = () => { if (innerWidth < 700) this.toggle(false); this.app.goTo(c); }; li.append(b);
+      if (!this.app.store.readOnly && this.app.store.canRemove(it.id)) { const x = el('button', 'del', '×'); x.setAttribute('aria-label', 'למחוק את ' + it.title); let sure = 0; x.onclick = async () => { if (!sure) { sure = 1; x.textContent = 'למחוק?'; x.classList.add('sure'); setTimeout(() => { sure = 0; x.textContent = '×'; x.classList.remove('sure'); }, 3000); return; } try { await this.app.remove(it.id); } catch (e) { this.say(e.message); } }; li.append(x); }
+      ul.append(li);
+    }
+    $('none').hidden = !all.length || ul.children.length > 0;
+  }
+  plant() { if (this.app.store.readOnly) return; $('form-wrap').hidden = false; $('f-err').textContent = ''; $('f-name').value ||= localStorage.getItem('forest-name') || ''; ($('f-name').value ? $('f-url') : $('f-name')).focus(); }
+  form() {
+    const form = $('form'), drop = $('drop'), inp = $('f-file'); this.file = null;
+    const show = () => { $('drop-t').textContent = this.file ? this.file.name : 'או קובץ: תמונה, סרטון, PDF'; $('drop-x').hidden = !this.file; };
+    const take = f => { if (f.size > 40e6) { $('f-err').textContent = 'הקובץ גדול מ־40 מ״ב'; return; } this.file = f; $('f-err').textContent = ''; show(); };
+    inp.onchange = () => inp.files[0] && take(inp.files[0]); $('drop-x').onclick = e => { e.preventDefault(); this.file = null; inp.value = ''; show(); };
+    addEventListener('dragover', e => { e.preventDefault(); if ($('form-wrap').hidden) this.plant(); drop.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
+    addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (this.app.store.readOnly) return; const f = e.dataTransfer.files[0]; if (f) take(f); else { const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'); if (u) $('f-url').value = u.trim(); } });
+    addEventListener('paste', e => { if (this.app.store.readOnly) return; const f = [...(e.clipboardData?.files || [])][0]; if (f) { if ($('form-wrap').hidden) this.plant(); take(f); return; } const x = (e.clipboardData?.getData('text') || '').trim(); if ($('form-wrap').hidden && /^https?:\/\//.test(x)) { this.plant(); $('f-url').value = x; } });
+    form.onsubmit = async e => {
+      e.preventDefault(); const name = $('f-name').value.trim(), url = $('f-url').value.trim(), err = $('f-err'); if (!name) { err.textContent = 'חסר שם'; $('f-name').focus(); return; } if (!url && !this.file) { err.textContent = 'צריך קישור או קובץ'; $('f-url').focus(); return; }
+      const b = $('f-go'); b.disabled = true; localStorage.setItem('forest-name', name);
+      try { let file, fileName; if (this.file) { fileName = this.file.name; file = await pack(this.file); } await this.app.plant({ name, url, topic: $('f-topic').value.trim(), note: $('f-note').value.trim(), file, fileName }); $('f-url').value = $('f-topic').value = $('f-note').value = inp.value = ''; this.file = null; show(); this.closeAll(); }
+      catch (x) { err.textContent = x.message; } b.disabled = false;
+    };
+  }
+}
+// photos are scaled down before upload; everything else goes as is
+async function pack(f) {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 9e5) return f;
+  const b = await createImageBitmap(f), s = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * s; c.height = b.height * s; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(b, 0, 0, c.width, c.height);
+  return new Promise(r => c.toBlob(x => r(x || f), 'image/jpeg', .86));
+}

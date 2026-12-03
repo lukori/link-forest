@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { P, DEF, DEBUG, setParam } from './params.js';
+import { buildWorld, height, waterAt } from './world.js';
+import { Cards } from './cards.js';
+import { store } from './store.js';
+import { UI } from './ui.js';
+
+const $ = id => document.getElementById(id), fail = m => { $('help').textContent = m; document.body.classList.add('loaded'); };
+addEventListener('error', e => { if (!window.__f) fail('משהו נתקע בטעינה: ' + e.message); });
+const canvas = $('c'); if (!document.createElement('canvas').getContext('webgl2')) fail('הדפדפן הזה לא מציג תלת־ממד');
+const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
+let ratio = Math.min(devicePixelRatio || 1, 1.25); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .1, 900);
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }));
+// the last step: alpha 0 (the cards) keeps its own colours, flowers, sky and leaf dots keep part of theirs; everything else goes onto one scale (ink blue, grey green, paper; yellower things lean green; tone=0 is pure black and white), sRGB, soft vignette, grain
+const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value: 0 }, g: { value: P.grain }, tone: { value: P.tone }, green: { value: P.green }, life: { value: P.life } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }',
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float t,g,tone,green,life; varying vec2 v;
+    vec3 srgb(vec3 c){ return mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,c)); }
+    void main(){ vec4 s=texture2D(tDiffuse,v); vec3 c0=clamp(s.rgb,0.,1.); float L=dot(c0,vec3(.2126,.7152,.0722)), l=srgb(vec3(L)).r; vec2 q=v-.5; l*=1.-dot(q,q)*.28;
+      float n=(fract(sin(dot(gl_FragCoord.xy+fract(t)*61.,vec2(12.9898,78.233)))*43758.5453)-.5)*g; l=clamp(l+n,0.,1.); l=mix(l,l*l*(3.-2.*l),.45); l=pow(l,1.-.13*life);
+      vec3 blue=l<.5?mix(vec3(.055,.115,.14),vec3(.40,.53,.54),l*2.):mix(vec3(.40,.53,.54),vec3(.94,.965,.955),l*2.-1.);
+      vec3 leaf=l<.5?mix(vec3(.05,.13,.105),vec3(.43,.56,.42),l*2.):mix(vec3(.43,.56,.42),vec3(.945,.965,.92),l*2.-1.);
+      float gr=clamp((c0.g-c0.b)/max(L,.002)*1.3,0.,1.); vec3 c=mix(blue,leaf,clamp((.22+gr*.78)*green,0.,1.2));
+      c=mix(vec3(l),c,tone); c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.+.3*life)); s.a=mix(1.,s.a,min(1.,life+step(s.a,.02))); gl_FragColor=vec4(mix(srgb(c0),c,clamp(s.a,0.,1.)),1.); }` });
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(grade);
+const world = buildWorld(scene), cards = new Cards(scene, world);
+function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 68 : 52; const o = w >= 700 && !document.body.classList.contains('closed') ? 116 : 0; camera.setViewOffset(w, h, o, 0, w, h); world.flies.material.uniforms.uPx.value = ratio * h / 900; }
+
+// ---------- state ----------
+const pos = new THREE.Vector3(0, height(0, 3), 3); let cy = 0, cp = .06, speed = 0, side = 0, glide = 0, turn = 0, squeeze = 0, bob = 0, drift = null, t = 0;
+const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
+const begin = () => { document.body.classList.add('go'); drift = null; };
+addEventListener('keydown', e => {
+  if (e.code === 'Escape') { ui.closeAll(); return; }
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || ui.modal() || e.metaKey || e.ctrlKey) return;
+  if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
+  if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
+});
+addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
+// the forest carries you to a card; any key or drag lets go
+function goTo(c) {
+  document.body.classList.add('go'); const a = c.it.rot || 0, x = c.it.x + Math.sin(a) * 4.2, z = c.it.z + Math.cos(a) * 4.2, d = Math.hypot(x - pos.x, z - pos.z);
+  drift = { x0: pos.x, z0: pos.z, x, z, y0: cy, p0: cp, go: d > 4 ? Math.atan2(pos.x - x, pos.z - z) : cy, end: a, d, k: 0, T: matchMedia('(prefers-reduced-motion: reduce)').matches ? .01 : Math.min(P.travel, .9 + d * .028) }; speed = side = glide = 0;
+}
+// ---------- pointer ----------
+const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(), ptr = new Map();
+const aim = e => { m2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(m2, camera); return cards.pick(ray); };
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, stick: e.pointerType === 'touch' && e.clientX < innerWidth * .42 && e.clientY > innerHeight * .35 }); if (document.activeElement) document.activeElement.blur(); });
+canvas.addEventListener('pointermove', e => {
+  const p = ptr.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = aim(e); cards.hover = h && h.d < 40 ? h.card : null; canvas.style.cursor = cards.hover ? 'pointer' : ''; } return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy); if (p.moved > 6) begin();
+  if (p.stick) { joy.x = Math.max(-1, Math.min(1, (p.x - p.sx) / 55)); joy.y = Math.max(-1, Math.min(1, (p.y - p.sy) / 55)); } else if (p.moved > 4) { cy += dx * .003; cp = Math.max(-1.1, Math.min(.9, cp - dy * .0023)); }
+});
+const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); } } };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', e => { e.preventDefault(); begin(); if (!ui.modal()) glide = Math.max(-6, Math.min(9, glide - e.deltaY * .022)); }, { passive: false });
+
+if (matchMedia('(hover:none)').matches) $('help').textContent = 'צד שמאל ללכת, צד ימין להסתכל';
+const ui = new UI({ store, cards, goTo,
+  async plant(form) { const [x, z] = cards.spot(pos.x - Math.sin(cy) * 4, pos.z - Math.cos(cy) * 4), it = await store.add({ ...form, x, z, rot: Math.atan2(pos.x - x, pos.z - z) }); document.body.classList.add('go'); const c = cards.add(it, true); ui.refresh(); goTo(c); },
+  async remove(id) { await store.remove(id); cards.remove(id); ui.refresh(); } });
+
+function step(dt) {
+  t += dt; let v = 0;
+  if (drift) {
+    const D = drift; D.k = Math.min(1, D.k + dt / D.T); const e = D.k * D.k * D.k * (D.k * (D.k * 6 - 15) + 10), s = (a, b) => { const q = Math.max(0, Math.min(1, (D.k - a) / (b - a))); return q * q * (3 - 2 * q); };
+    pos.x = D.x0 + (D.x - D.x0) * e; pos.z = D.z0 + (D.z - D.z0) * e; const a = D.y0 + wrap(D.go - D.y0) * s(0, .4); cy = a + wrap(D.end - a) * s(.5, 1); cp = D.p0 + (.02 - D.p0) * s(0, .6); v = 1.5 * Math.sin(D.k * Math.PI); if (D.k >= 1) drift = null;
+  } else {
+    const on = !ui.modal(), k = n => on && keys.has(n) ? 1 : 0, top = k('run') ? P.run : P.walk, fx = k('f') - k('b') + (on ? -joy.y : 0), sx = k('r') - k('l'), tn = k('tr') - k('tl') + (on ? joy.x * .7 : 0);
+    turn += (tn - turn) * Math.min(1, dt * 5); cy -= turn * P.turn * dt; speed += (fx * top - speed) * Math.min(1, dt * 3.5); side += (sx * top * .8 - side) * Math.min(1, dt * 3.5); glide *= Math.exp(-dt * 1.8); v = speed + glide;
+    const s = Math.sin(cy), c = Math.cos(cy), ox = pos.x, oz = pos.z, go = Math.hypot(v, side) * dt; pos.x += (-s * v + c * side) * dt; pos.z += (-c * v - s * side) * dt; world.collide(pos, .25 - squeeze);
+    squeeze = go > .01 && Math.hypot(pos.x - ox, pos.z - oz) < go * .5 ? Math.min(.75, squeeze + dt * 1.6) : Math.max(0, squeeze - dt * .4);   // stuck against trunks: slip between them
+  }
+  pos.y += (Math.max(height(pos.x, pos.z), waterAt(pos.x, pos.z) - (drift ? 0 : .35)) - pos.y) * Math.min(1, dt * 8); const m = Math.min(1, Math.hypot(v, side) / 3); bob += dt * 4.2 * m;
+  camera.position.set(pos.x, pos.y + P.eye + Math.sin(bob) * .025 * m + Math.sin(t * .7) * .008, pos.z); camera.rotation.set(cp + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
+  world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
+}
+let last = performance.now(), slow = 0, fps = 60, fn = 0;
+function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; fps += (1 / Math.max(.004, raw) - fps) * .05;
+  if (raw < .12 && !document.hidden) { slow = raw > 1 / 42 ? slow + raw : Math.max(0, slow - raw); if (slow > 2.5 && ratio > .85) { ratio = Math.max(.85, ratio * .82); slow = 0; resize(); } }   // weak machine: fewer pixels
+  step(Math.min(.05, raw)); renderer.info.reset(); renderer.shadowMap.needsUpdate = fn++ % 3 === 0; composer.render(); }
+if (DEBUG) {
+  const el = $('debug'); el.hidden = false; const out = document.createElement('div'); el.append(out);
+  for (const k in DEF) { const r = document.createElement('div'), n = document.createElement('span'), show = () => n.textContent = k + ' ' + P[k]; for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.onclick = () => { setParam(k, d); show(); }; r.append(b); } r.append(n); show(); el.append(r); }
+  const b = document.createElement('button'); b.textContent = 'copy link'; b.onclick = () => navigator.clipboard.writeText(location.href); el.append(b); setInterval(() => out.textContent = `fps ${fps.toFixed(0)} · px ${ratio.toFixed(2)} · tris ${renderer.info.render.triangles / 1e3 | 0}k`, 500);
+}
+window.__f = { pos, cards, step, ui, goTo, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = height(o.x, o.z); } }, get state() { return { x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift }; } };
+addEventListener('resize', resize); resize();
+await Promise.all(['600 40px Assistant', '400 30px Assistant'].map(x => document.fonts.load(x, 'אבג abc')));
+try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } ui.refresh(); ui.ready();
+step(.016); requestAnimationFrame(frame); document.body.classList.add('loaded');
