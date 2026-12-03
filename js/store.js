@@ -2,7 +2,7 @@
 import { SUPABASE_URL as BASE, SUPABASE_KEY as KEY } from './config.js';
 
 const local = {
-  readOnly: false, canRemove: () => true,
+  readOnly: false, canEdit: () => false,
   async list() { try { const r = await fetch('api/items'); if (!r.ok) throw 0; return await r.json(); } catch { this.readOnly = true; try { return await (await fetch('data/items.json')).json(); } catch { return []; } } },
   async add(item) { if (item.file) item = { ...item, file: await dataURL(item.file) }; const r = await fetch('api/items', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(item) }), d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'לא הצלחתי לשמור'); return d; },
   async remove(id) { const r = await fetch('api/items/' + id, { method: 'DELETE' }); if (!r.ok) throw new Error('לא הצלחתי למחוק'); },
@@ -14,22 +14,28 @@ const head = { apikey: KEY, ...(KEY.startsWith('ey') ? { Authorization: 'Bearer 
 const pub = n => n && !/^https?:/.test(n) ? `${BASE}/storage/v1/object/public/files/${n}` : n;
 const fix = c => ({ ...c, file: pub(c.file), img: pub(c.img) });
 const keys = () => JSON.parse(localStorage.getItem('forest-keys') || '{}');       // secrets of the cards planted from this browser
-async function call(path, body) { const r = await fetch(BASE + path, { method: 'POST', headers: json, body: JSON.stringify(body) }), d = await r.json().catch(() => null); if (!r.ok) throw new Error(/too many/.test(d?.message) ? 'יותר מדי כרטיסים ברגע אחד. אפשר לנסות שוב עוד כמה דקות.' : 'לא הצלחתי לשמור'); return d; }
+async function call(path, body) { const r = await fetch(BASE + path, { method: 'POST', headers: json, body: JSON.stringify(body) }), d = await r.json().catch(() => null); if (!r.ok) throw new Error(/not yours/.test(d?.message) ? 'אין הרשאה לערוך את הכרטיס הזה' : /too many/.test(d?.message) ? 'יותר מדי כרטיסים ברגע אחד. אפשר לנסות שוב עוד כמה דקות.' : 'לא הצלחתי לשמור'); return d; }
+{ const o = /^#owner=([\w-]{20,100})$/.exec(location.hash); if (o) { localStorage.setItem('forest-owner', o[1]); history.replaceState(null, '', location.pathname + location.search); } }   // the owner's private link, opened once per browser
+const owner = () => localStorage.getItem('forest-owner') || '', keyOf = id => owner() || keys()[id] || '';
+function cleanURL(u) { let url = (u || '').trim(); if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url; if (url) { try { if (!/^https?:$/.test(new URL(url).protocol)) throw 0; } catch { throw new Error('הקישור לא תקין'); } } return url; }
+async function upload(f) { const ext = EXT[f.type]; if (!ext) throw new Error(/^video/.test(f.type) ? 'סרטונים רק כקישור' : 'סוג הקובץ לא נתמך'); const file = `${crypto.randomUUID()}.${ext}`, r = await fetch(`${BASE}/storage/v1/object/files/${file}`, { method: 'POST', headers: { ...head, 'Content-Type': f.type }, body: f }); if (!r.ok) throw new Error('הקובץ לא עלה'); return file; }
+const preview = async url => { try { return await call('/functions/v1/preview', { url }); } catch { return {}; } };   // a card without a preview is fine
 const cloud = {
-  readOnly: false, canRemove: id => !!keys()[id],
+  readOnly: false, canEdit: id => !!keyOf(id),
   async list() { const r = await fetch(`${BASE}/rest/v1/cards?select=*&order=date.desc&limit=1000`, { headers: head }); if (!r.ok) throw new Error('המאגר לא עונה'); return (await r.json()).map(fix); },
   async add(item) {
-    let url = (item.url || '').trim(), file = '', img = '', title = ''; if (url && !/^[a-z][a-z0-9+.-]*:/i.test(url)) url = 'https://' + url;
-    if (url) { try { if (!/^https?:$/.test(new URL(url).protocol)) throw 0; } catch { throw new Error('הקישור לא תקין'); } }
-    if (item.file) {
-      const ext = EXT[item.file.type]; if (!ext) throw new Error(/^video/.test(item.file.type) ? 'סרטונים רק כקישור' : 'סוג הקובץ לא נתמך'); file = `${crypto.randomUUID()}.${ext}`;
-      const r = await fetch(`${BASE}/storage/v1/object/files/${file}`, { method: 'POST', headers: { ...head, 'Content-Type': item.file.type }, body: item.file }); if (!r.ok) throw new Error('הקובץ לא עלה');
-      if (item.file.type.startsWith('image/')) img = file; title = (item.fileName || '').replace(/\.[^.]+$/, '');
-    }
-    if (url) { try { const p = await call('/functions/v1/preview', { url }); title = title || p.title; img = img || p.img; } catch { /* a card without a preview is fine */ } title = title || new URL(url).hostname; }
+    const url = cleanURL(item.url); let file = '', img = '', title = '';
+    if (item.file) { file = await upload(item.file); if (item.file.type.startsWith('image/')) img = file; title = (item.fileName || '').replace(/\.[^.]+$/, ''); }
+    if (url) { const p = await preview(url); title = title || p.title; img = img || p.img || ''; title = title || new URL(url).hostname; }
     const key = crypto.randomUUID() + crypto.randomUUID(), c = await call('/rest/v1/rpc/add_card', { p: { name: item.name, topic: item.topic || '', note: item.note || '', thoughts: item.thoughts || '', title: (title || 'ללא שם').slice(0, 120), url, file, img, x: item.x, z: item.z, rot: item.rot }, p_key: key });
     localStorage.setItem('forest-keys', JSON.stringify({ ...keys(), [c.id]: key })); return fix(c);
   },
-  async remove(id) { if (await call('/rest/v1/rpc/remove_card', { p_id: id, p_key: keys()[id] || '' }) !== true) throw new Error('אפשר למחוק רק כרטיס שהוספת מהדפדפן הזה'); const k = keys(); delete k[id]; localStorage.setItem('forest-keys', JSON.stringify(k)); },
+  async update(it, item) {
+    const p = { name: item.name, title: item.title, topic: item.topic, note: item.note, thoughts: item.thoughts, url: cleanURL(item.url) };
+    if (item.file) { p.file = await upload(item.file); p.img = item.file.type.startsWith('image/') ? p.file : ''; }
+    if (p.url && p.url !== it.url) { const q = await preview(p.url); if (item.title === it.title && q.title) p.title = q.title; if (!p.img && !(it.file && it.file === it.img)) p.img = q.img || ''; }   // a new link brings its own title and picture
+    return fix(await call('/rest/v1/rpc/update_card', { p_id: it.id, p, p_key: keyOf(it.id) }));
+  },
+  async remove(id) { if (await call('/rest/v1/rpc/remove_card', { p_id: id, p_key: keyOf(id) }) !== true) throw new Error('אין הרשאה למחוק את הכרטיס הזה'); const k = keys(); delete k[id]; localStorage.setItem('forest-keys', JSON.stringify(k)); },
 };
 export const store = BASE && KEY ? cloud : local;

@@ -42,15 +42,34 @@ begin
   return c;
 end $$;
 
+-- A card may be changed with the secret of the browser that planted it, or with the owner's secret.
+create table private.owner_keys (key_hash text primary key);
+create or replace function private.may(p_id uuid, p_key text) returns boolean language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from private.card_keys k where k.card = p_id and k.key_hash = encode(extensions.digest(coalesce(p_key,''), 'sha256'), 'hex'))
+      or exists (select 1 from private.owner_keys o where o.key_hash = encode(extensions.digest(coalesce(p_key,''), 'sha256'), 'hex')) $$;
+revoke all on function private.may(uuid, text) from public;
+
 create or replace function public.remove_card(p_id uuid, p_key text) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
-  delete from public.cards c using private.card_keys k
-   where c.id = p_id and k.card = c.id and k.key_hash = encode(extensions.digest(coalesce(p_key,''), 'sha256'), 'hex');
-  return found;
+  if not private.may(p_id, p_key) then return false; end if;
+  delete from public.cards where id = p_id; return found;
 end $$;
-revoke all on function public.add_card(jsonb, text), public.remove_card(uuid, text) from public;
-grant execute on function public.add_card(jsonb, text), public.remove_card(uuid, text) to anon, authenticated;
+
+create or replace function public.update_card(p_id uuid, p jsonb, p_key text) returns public.cards
+language plpgsql security definer set search_path = '' as $$
+declare c public.cards;
+begin
+  if not private.may(p_id, p_key) then raise exception 'not yours'; end if;
+  if coalesce(p->>'file','') <> '' and (p->>'file') !~ '^[a-z0-9-]+\.[a-z0-9]+$' then raise exception 'bad file'; end if;
+  if coalesce(p->>'img','') <> '' and (p->>'img') !~* '^(https://|[a-z0-9-]+\.[a-z0-9]+$)' then raise exception 'bad image'; end if;
+  update public.cards set name = btrim(coalesce(p->>'name', name)), title = btrim(coalesce(p->>'title', title)), topic = btrim(coalesce(p->>'topic', topic)),
+    url = coalesce(p->>'url', url), file = coalesce(p->>'file', file), img = coalesce(p->>'img', img), note = btrim(coalesce(p->>'note', note)), thoughts = btrim(coalesce(p->>'thoughts', thoughts))
+  where id = p_id returning * into c;
+  return c;
+end $$;
+revoke all on function public.add_card(jsonb, text), public.remove_card(uuid, text), public.update_card(uuid, jsonb, text) from public;
+grant execute on function public.add_card(jsonb, text), public.remove_card(uuid, text), public.update_card(uuid, jsonb, text) to anon, authenticated;
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values ('files', 'files', true, 10485760, array['image/jpeg','image/png','image/webp','image/gif','image/avif','application/pdf','audio/mpeg'])
