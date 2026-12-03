@@ -27,19 +27,32 @@ function draw(it, img) {
   y += 34; g.font = F; g.fillStyle = '#777'; g.direction = 'rtl'; g.textAlign = 'right'; g.fillText(it.topic ? it.name + '  ·  ' + it.topic : it.name, TW - PAD, y); g.textAlign = 'left'; g.direction = 'ltr'; g.fillText(fdate(it.date), PAD, y);
   return c;
 }
-// thoughts: a yellow rounded note whose size follows the text, floating above the card's left half, tied by a thin black line to the corner
-const TS = CW / TW, LH = 45, TP = 34, RAD = .13, GAP = .3;
+// thoughts: a flat yellow blob whose outline keeps changing; its size follows the text. It floats above the card's left half, tied by a thin black line to the corner
+const TS = CW / TW, GAP = .2, INNER = .88, time = { value: 0 };
+// the text is set in rows that follow an ellipse; rows are added until everything fits
 function drawThoughts(text) {
-  const c = document.createElement('canvas'), g = c.getContext('2d'), F = '400 33px ' + FONT, R = 1.5; g.font = F;
-  const max = Math.min(640, Math.max(230, Math.sqrt(g.measureText(text).width * LH * 1.7))), ls = text.split(/\n+/).flatMap(p => wrap(g, p.trim(), max, 22)).filter(Boolean).slice(0, 22), w = Math.ceil(Math.max(...ls.map(l => g.measureText(l).width))) + TP * 2, h = ls.length * LH + TP * 2 - 8;
-  c.width = w * R; c.height = h * R; g.scale(R, R); g.fillStyle = '#f9ebab'; g.fillRect(0, 0, w, h); g.font = F; g.fillStyle = '#1b1a14'; g.textBaseline = 'top'; const r = heb(text); g.direction = r ? 'rtl' : 'ltr'; g.textAlign = r ? 'right' : 'left'; ls.forEach((l, i) => g.fillText(l, r ? w - TP : TP, TP + i * LH)); return { c, w: w * TS, h: h * TS };
+  const c = document.createElement('canvas'), g = c.getContext('2d'), n = text.length, fs = n > 320 ? 31 : n > 140 ? 32 : 34, LH = Math.round(fs * 1.34), F = `400 ${fs}px ${FONT}`, R = 1.5; g.font = F;
+  const words = text.replace(/\n+/g, ' \n ').split(/ +/).filter(Boolean).flatMap(w => { const o = []; while (w.length > 24) { o.push(w.slice(0, 24)); w = w.slice(24); } o.push(w); return o; }); let rows, a, b;
+  for (let k = 1; k < 40; k++) {
+    b = k * LH / 2 + fs * (.75 + k * .02); a = b * 1.12 + fs * .6; rows = []; let w = 0;
+    for (let i = 0; i < k; i++) { const y = Math.max(Math.abs(i - k / 2), Math.abs(i + 1 - k / 2)) * LH, room = 2 * a * Math.sqrt(Math.max(0, 1 - y * y / b / b)) - fs * .5; let l = ''; while (w < words.length) { if (words[w] === '\n') { w++; if (l) break; continue; } const t = l ? l + ' ' + words[w] : words[w]; if (g.measureText(t).width > room) break; l = t; w++; } rows.push(l); }
+    if (w >= words.length) break;
+  }
+  while (rows.length && !rows[rows.length - 1]) rows.pop(); while (rows.length && !rows[0]) rows.shift();
+  a /= INNER; b /= INNER; const W = Math.ceil(a * 2.3), H = Math.ceil(b * 2.3); c.width = W * R; c.height = H * R; g.scale(R, R); g.fillStyle = '#f9e9a0'; g.fillRect(0, 0, W, H); g.font = F; g.fillStyle = '#1b1a14'; g.textBaseline = 'middle'; g.textAlign = 'center'; g.direction = heb(text) ? 'rtl' : 'ltr'; rows.forEach((l, i) => g.fillText(l, W / 2, H / 2 + (i - (rows.length - 1) / 2) * LH));
+  return { c, w: a * 2 * TS, h: b * 2 * TS, tw: W * TS, th: H * TS };
 }
-function rounded(w, h) {
-  const s = new THREE.Shape(), r = Math.min(RAD, h / 2.4), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5);
-  const g = new THREE.ShapeGeometry(s, 8), p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5); return g;
+const disc = new THREE.CircleGeometry(1, 120);
+function blobMat(T, ph) {
+  const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(T.c), side: THREE.DoubleSide }); m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 8;
+  m.onBeforeCompile = s => { s.uniforms.uT = time; s.uniforms.uPh = { value: ph }; s.uniforms.uS = { value: new THREE.Vector2(T.w / 2 / (T.tw / 2), T.h / 2 / (T.th / 2)) };
+    s.vertexShader = 'uniform float uT,uPh; uniform vec2 uS;\n' + s.vertexShader.replace('#include <uv_vertex>', `float an=dot(position.xy,position.xy)<.01?0.:atan(position.y,position.x), wb=1.+.06*sin(an*2.+uPh+uT*.55)+.045*sin(an*3.+uPh*2.-uT*.43)+.015*sin(an*5.-uPh+uT*.7);
+      vec2 bp=position.xy*wb; vMapUv=bp*uS*.5+.5;`).replace('#include <begin_vertex>', 'vec3 transformed=vec3(bp,position.z);');
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'if(gl_FrontFacing){\n#include <map_fragment>\n} else diffuseColor.rgb=vec3(.78,.65,.28);').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = fF;'); };
+  return m;
 }
 const own = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a = fF;'); }; return m; };   // alpha tells the grade to leave it alone, except for mist
-const back = own(new THREE.MeshBasicMaterial({ color: 0xe6d692, side: THREE.BackSide })), thread = own(new THREE.MeshBasicMaterial({ color: 0x000000 })), rod = new THREE.CylinderGeometry(.0042, .0042, 1, 5), UP = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+const thread = own(new THREE.MeshBasicMaterial({ color: 0x000000 })), rod = new THREE.CylinderGeometry(.0042, .0042, 1, 5), UP = new THREE.Vector3(0, 1, 0), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
 const box = new THREE.BoxGeometry(1, 1, .025), plane = new THREE.PlaneGeometry(1, 1), side = new THREE.MeshLambertMaterial({ color: 0xd8d8d8 });
 
 export class Cards {
@@ -56,26 +69,26 @@ export class Cards {
   }
   size(c) { c.card.scale.set(CW, c.h, 1); }
   note(c) {
-    const T = drawThoughts(c.it.thoughts), m = own(new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(T.c) })); m.map.colorSpace = THREE.SRGBColorSpace; m.map.anisotropy = 8;
-    const o = new THREE.Group(), geo = rounded(T.w, T.h), a = new THREE.Mesh(geo, m), b = new THREE.Mesh(geo, back), line = new THREE.Mesh(rod, thread); a.userData.card = b.userData.card = c; const sheet = new THREE.Group(); sheet.add(a, b); o.add(sheet, line); c.g.add(o); c.th = { o, sheet, line, m, geo, w: T.w, h: T.h };
+    const T = drawThoughts(c.it.thoughts), m = blobMat(T, c.it.x * 1.7 + c.it.z);
+    const o = new THREE.Group(), a = new THREE.Mesh(disc, m), line = new THREE.Mesh(rod, thread); a.userData.card = c; a.scale.set(T.w / 2, T.h / 2, 1); const sheet = new THREE.Group(); sheet.add(a); o.add(sheet, line); c.g.add(o); c.th = { o, sheet, line, m, w: T.w, h: T.h };
   }
   // where to stand so that the card (and its thoughts) fit in view
-  stand(c) { if (!c.it.thoughts) return { d: 4.2, p: .02 }; if (!c.th) { this.load(c); } const top = c.h + .55 + GAP + c.th.h, d = Math.min(6.4, Math.max(4.4, top * 1.22)); return { d, p: Math.max(0, Math.atan((top * .52 - 1.65) / d)) }; }
+  stand(c) { if (!c.it.thoughts) return { d: 4.2, p: .02 }; if (!c.th) { this.load(c); } const top = Math.max(c.h, c.it.img ? 1.75 : 0) + .55 + GAP + c.th.h, d = Math.min(6.4, Math.max(4.4, top * 1.22)); return { d, p: Math.max(0, Math.atan((top * .52 - 1.65) / d)) }; }
   remove(id) { const c = this.byId(id); if (!c) return; this.unload(c); this.scene.remove(c.g); this.list = this.list.filter(x => x !== c); this.world.solids = this.world.solids.filter(s => s.card !== id); }
   paint(c, img) { const cv = draw(c.it, img); if (c.tex) c.tex.dispose(); const t = c.tex = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; c.fm.map = t; c.fm.needsUpdate = true; c.h = CW * cv.height / TW; this.size(c); }
   load(c) { this.paint(c); if (c.it.thoughts && !c.th) this.note(c); if (c.it.img) { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => { if (c.tex) this.paint(c, im); }; im.src = c.it.img; } }
-  unload(c) { if (!c.tex) return; if (c.th) { c.g.remove(c.th.o); c.th.m.map.dispose(); c.th.m.dispose(); c.th.geo.dispose(); c.th = null; } c.tex.dispose(); c.tex = c.fm.map = null; c.fm.needsUpdate = true; }
+  unload(c) { if (!c.tex) return; if (c.th) { c.g.remove(c.th.o); c.th.m.map.dispose(); c.th.m.dispose(); c.th = null; } c.tex.dispose(); c.tex = c.fm.map = null; c.fm.needsUpdate = true; }
   pick(ray) { const o = []; for (const c of this.list) if (c.tex) o.push(...c.card.children, ...(c.th ? c.th.sheet.children : [])); const h = ray.intersectObjects(o, false)[0]; return h ? { card: h.object.userData.card, d: h.distance } : null; }
   nearest(p, max) { let b = null, bd = max; for (const c of this.list) { const d = Math.hypot(c.it.x - p.x, c.it.z - p.z); if (d < bd) { bd = d; b = c; } } return b; }
   update(dt, p) {
-    this.t += dt;
+    this.t += dt; time.value = this.t;
     for (const c of this.list) {
       const dx = p.x - c.it.x, dz = p.z - c.it.z, d = Math.hypot(dx, dz); if (d < 50 && !c.tex) this.load(c); else if (d > 75) this.unload(c);
       c.grow = Math.min(1, c.grow + dt * .4); const e = 1 - Math.pow(1 - c.grow, 3); c.hv += ((c === this.hover ? 1 : 0) - c.hv) * Math.min(1, dt * 8);
       c.card.position.y = c.h / 2 + .55 - (1 - e) * (c.h + .7) + Math.sin(this.t * .6 + c.it.x) * .02 + c.hv * .05;
       let w = 0; if (d < 10) { w = Math.atan2(dx, dz) - c.g.rotation.y; w = Math.atan2(Math.sin(w), Math.cos(w)) * (1 - Math.max(0, d - 4) / 6) * .9; } let q = w - c.card.rotation.y; q = Math.atan2(Math.sin(q), Math.cos(q)); c.card.rotation.y += q * Math.min(1, dt * 1.6);
       if (c.th) { const T = c.th, b = Math.sin(this.t * .8 + c.it.z) * .035, x = -T.w / 2, y = c.h / 2 + GAP + T.h / 2 + b; T.o.position.y = c.card.position.y; T.o.rotation.y = c.card.rotation.y; T.sheet.position.set(x, y, .07); T.sheet.rotation.z = Math.sin(this.t * .55 + c.it.x) * .012;
-        v1.set(-CW / 2 + .012, c.h / 2 - .012, .016); v2.set(Math.max(-T.w * .72, -CW / 2 - .1), y - T.h / 2 + .02, .06); const L = v1.distanceTo(v2); T.line.position.copy(v1).add(v2).multiplyScalar(.5); T.line.scale.set(1, L, 1); T.line.quaternion.setFromUnitVectors(UP, v2.sub(v1).normalize()); }
+        v1.set(-CW / 2 + .012, c.h / 2 - .012, .016); { const dx = v1.x - x, dy = v1.y - y, k = .8 / Math.hypot(dx / (T.w / 2), dy / (T.h / 2)); v2.set(x + dx * k, y + dy * k, .06); } const L = v1.distanceTo(v2); T.line.position.copy(v1).add(v2).multiplyScalar(.5); T.line.scale.set(1, L, 1); T.line.quaternion.setFromUnitVectors(UP, v2.sub(v1).normalize()); }
     }
   }
 }
