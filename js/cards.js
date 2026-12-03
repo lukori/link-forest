@@ -63,7 +63,7 @@ const box = new THREE.BoxGeometry(1, 1, .025), plane = new THREE.PlaneGeometry(1
 export class Cards {
   constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hover = null; this.t = 0; }
   byId(id) { return this.list.find(c => c.it.id === id); }
-  spot(x, z) { for (let r = 0; r < 60; r += .9) for (let k = 0; k < (r ? 12 : 1); k++) { const a = k / 12 * 6.283 + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.hypot(px, pz) < 142 && !lakeNear(px, pz, 1.1) && this.list.every(c => Math.hypot(c.it.x - px, c.it.z - pz) > 5)) return [px, pz]; } return [x, z]; }
+  spot(x, z) { for (let r = 0; r < 60; r += .9) for (let k = 0; k < (r ? 12 : 1); k++) { const a = k / 12 * 6.283 + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.hypot(px, pz) < 142 && !lakeNear(px, pz, 1.1) && this.list.every(c => Math.hypot(c.it.x - px, c.it.z - pz) > 5) && (this.keepOff || []).every(t => Math.hypot(t.x - px, t.z - pz) > 4.5)) return [px, pz]; } return [x, z]; }
   add(it, fresh) {
     const g = new THREE.Group(); g.position.set(it.x, height(it.x, it.z), it.z); g.rotation.y = it.rot || 0;
     const card = new THREE.Group(), paper = new THREE.Mesh(box, side), fm = own(new THREE.MeshBasicMaterial({ color: 0xffffff })), front = new THREE.Mesh(plane, fm);

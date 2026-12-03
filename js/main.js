@@ -4,6 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { P, DEF, DEBUG, setParam } from './params.js';
 import { buildWorld, height, waterAt } from './world.js';
+import { Tramps } from './tramp.js';
 import { Cards } from './cards.js';
 import { store } from './store.js';
 import { UI } from './ui.js';
@@ -26,11 +27,11 @@ const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value
       float gr=clamp((c0.g-c0.b)/max(L,.002)*1.3,0.,1.); vec3 c=mix(blue,leaf,clamp((.22+gr*.78)*green,0.,1.2));
       c=mix(vec3(l),c,tone); c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.+.3*life)); s.a=mix(1.,s.a,min(1.,life+step(s.a,.02))); gl_FragColor=vec4(mix(srgb(c0),c,clamp(s.a,0.,1.)),1.); }` });
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(grade);
-const world = buildWorld(scene), cards = new Cards(scene, world);
+const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); cards.keepOff = tramps.list;
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 68 : 52; const o = w >= 700 && !document.body.classList.contains('closed') ? 116 : 0; camera.setViewOffset(w, h, o, 0, w, h); world.flies.material.uniforms.uPx.value = ratio * h / 900; }
 
 // ---------- state ----------
-const pos = new THREE.Vector3(0, height(0, 3), 3); let cy = 0, cp = .06, speed = 0, side = 0, glide = 0, glideX = 0, turn = 0, squeeze = 0, bob = 0, air = 0, airV = 0, sprint = 0, drift = null, t = 0;
+const pos = new THREE.Vector3(0, height(0, 3), 3); let cy = 0, cp = .06, speed = 0, side = 0, glide = 0, glideX = 0, turn = 0, squeeze = 0, bob = 0, air = 0, airV = 0, sprint = 0, jump = null, knee = 0, kneeV = 0, drift = null, t = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
@@ -44,7 +45,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
 // the forest carries you to a card; any key or drag lets go
 function goTo(c) {
-  document.body.classList.add('go'); const S = cards.stand(c), a = c.it.rot || 0, x = c.it.x + Math.sin(a) * S.d, z = c.it.z + Math.cos(a) * S.d, d = Math.hypot(x - pos.x, z - pos.z);
+  document.body.classList.add('go'); if (jump) { delete jump.t.hold; jump = null; world.clearAir = 1; } const S = cards.stand(c), a = c.it.rot || 0, x = c.it.x + Math.sin(a) * S.d, z = c.it.z + Math.cos(a) * S.d, d = Math.hypot(x - pos.x, z - pos.z);
   drift = { pe: S.p, x0: pos.x, z0: pos.z, x, z, y0: cy, p0: cp, go: d > 4 ? Math.atan2(pos.x - x, pos.z - z) : cy, end: a, d, k: 0, T: calm ? .01 : Math.min(P.travel, .9 + d * .028) }; speed = side = glide = glideX = 0;
 }
 // ---------- pointer ----------
@@ -67,9 +68,21 @@ const ui = new UI({ store, cards, goTo,
   async change(old, form) { const it = await store.update(old, form); cards.change(it); ui.refresh(); },
   async remove(id) { await store.remove(id); cards.remove(id); ui.refresh(); } });
 
+// the trampoline: press down, up and slow almost to a stop, the same way back, landing beside it
+function startLeap(T) { const [x, z] = tramps.beside(T, cy, world, cards); jump = { t: T, k: 0, y: 0, up: 0, x0: pos.x, z0: pos.z, x, z, H: calm ? Math.min(2, P.jump) : P.jump, tilt: calm ? 0 : 1 }; { let bd = 26, w = 0; for (const c of cards.list) { const dx = T.x - c.it.x, dz = T.z - c.it.z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - cy); if (d + Math.abs(a) * 8 < bd && Math.abs(a) < 2) { bd = d + Math.abs(a) * 8; w = Math.max(-.7, Math.min(.7, a)); } } jump.yaw = w; jump.yd = 0; }   // the look leans toward a nearby card
+  tramps.armed = false; speed = side = glide = glideX = turn = sprint = 0; T.hold = 0; }
+function leap(dt) {
+  const J = jump, PRE = .26, T = P.jumptime; J.k += dt; const s = (a, b, v) => { const q = Math.max(0, Math.min(1, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
+  if (J.k < PRE) { const q = J.k / PRE; J.y = -.34 * Math.sin(q * Math.PI * .75) / Math.sin(Math.PI * .5); pos.x += (J.t.x - pos.x) * Math.min(1, dt * 9); pos.z += (J.t.z - pos.z) * Math.min(1, dt * 9); J.t.hold = Math.max(0, -J.y); J.x0 = pos.x; J.z0 = pos.z; J.y0 = J.y; return 0; }
+  if (J.t.hold !== undefined) { delete J.t.hold; J.up = 1; }
+  const u = (J.k - PRE) / T, w = Math.abs(1 - u); if (u >= 2) { pos.x = J.x; pos.z = J.z; jump = null; J.up = 0; kneeV = -2.6; world.clearAir = 1; return 0; }
+  J.y = J.H * (1 - Math.pow(w, 2.2)) + J.y0 * Math.max(0, 1 - u * 6) + .3 * Math.max(0, 1 - u); const e = s(.75, 1.95, u); pos.x = J.x0 + (J.x - J.x0) * e; pos.z = J.z0 + (J.z - J.z0) * e;
+  { const y = J.yaw * s(.1, 1, u); cy += y - J.yd; J.yd = y; } const look = s(.18, .85, u) * (1 - s(1.1, 1.85, u)) * J.tilt; world.clearAir = 1 - .45 * s(.2, .9, u) * (1 - s(1.1, 1.8, u)); return look;
+}
 function step(dt) {
-  t += dt; let v = 0, want = 0;
-  if (drift) {
+  t += dt; let v = 0, want = 0, look = 0; tramps.update(dt);
+  if (jump) { look = leap(dt); }
+  else if (drift) {
     const D = drift; D.k = Math.min(1, D.k + dt / D.T); const e = D.k * D.k * D.k * (D.k * (D.k * 6 - 15) + 10), s = (a, b) => { const q = Math.max(0, Math.min(1, (D.k - a) / (b - a))); return q * q * (3 - 2 * q); };
     pos.x = D.x0 + (D.x - D.x0) * e; pos.z = D.z0 + (D.z - D.z0) * e; const a = D.y0 + wrap(D.go - D.y0) * s(0, .4); cy = a + wrap(D.end - a) * s(.5, 1); cp = D.p0 + (D.pe - D.p0) * s(0, .6); v = 1.5 * Math.sin(D.k * Math.PI); want = D.k < .58 ? Math.min(1, D.d / 16) : 0; if (D.k >= 1) drift = null;
   } else {
@@ -78,10 +91,11 @@ function step(dt) {
     const s = Math.sin(cy), c = Math.cos(cy), ox = pos.x, oz = pos.z, go = Math.hypot(v, lat) * dt; pos.x += (-s * v + c * lat) * dt; pos.z += (-c * v - s * lat) * dt; world.collide(pos, .25 - squeeze);
     squeeze = go > .01 && Math.hypot(pos.x - ox, pos.z - oz) < go * .5 ? Math.min(.75, squeeze + dt * 1.6) : Math.max(0, squeeze - dt * .4);   // stuck against trunks: slip between them
   }
-  pos.y += (Math.max(height(pos.x, pos.z), waterAt(pos.x, pos.z) - (drift ? 0 : .35)) - pos.y) * Math.min(1, dt * 8); const m = Math.min(1, Math.hypot(v, side) / 3); bob += dt * 4.2 * m;
+  if (!jump && !drift) { const T = tramps.under(pos); if (T) startLeap(T); }
+  pos.y += (Math.max(height(pos.x, pos.z) + (jump && jump.up > 0 ? 0 : tramps.rise(pos)), waterAt(pos.x, pos.z) - (drift ? 0 : .35)) - pos.y) * Math.min(1, dt * 8); const m = Math.min(1, Math.hypot(v, side) / 3); bob += dt * 4.2 * m;
   // speed lifts you a little off the ground; stopping lets you down (a soft spring without bounce)
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
-  camera.position.set(pos.x, pos.y + P.eye + air + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); camera.rotation.set(cp - air * .022 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
+  camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
   world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
 }
 let last = performance.now(), slow = 0, fps = 60, fn = 0;
@@ -93,7 +107,7 @@ if (DEBUG) {
   for (const k in DEF) { const r = document.createElement('div'), n = document.createElement('span'), show = () => n.textContent = k + ' ' + P[k]; for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.onclick = () => { setParam(k, d); show(); }; r.append(b); } r.append(n); show(); el.append(r); }
   const b = document.createElement('button'); b.textContent = 'copy link'; b.onclick = () => navigator.clipboard.writeText(location.href); el.append(b); setInterval(() => out.textContent = `fps ${fps.toFixed(0)} · px ${ratio.toFixed(2)} · tris ${renderer.info.render.triangles / 1e3 | 0}k`, 500);
 }
-window.__f = { pos, cards, step, ui, goTo, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = height(o.x, o.z); } }, get state() { return { air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift }; } };
+window.__f = { pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = height(o.x, o.z); } }, get state() { return { air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift }; } };
 addEventListener('resize', resize); resize();
 await Promise.all(['600 40px Assistant', '400 30px Assistant'].map(x => document.fonts.load(x, 'אבג abc')));
 try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } ui.refresh(); ui.ready();
