@@ -1,7 +1,7 @@
 // Once in a long while a small folded-paper frog hops across the ground.
 import * as THREE from 'three';
-import { height, lakeNear } from './world.js';
-import { ROCK } from './rock.js';
+import { lakeNear } from './world.js';
+import { ground } from './rock.js';
 import { P } from './params.js';
 // folded from a few flat pieces: every part is the hull of a handful of points
 const hull = pts => { const T = [], n = pts.length, v = pts.map(p => new THREE.Vector3(...p)), a = new THREE.Vector3(), b = new THREE.Vector3(), N = new THREE.Vector3(), o = v.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(n);
@@ -27,16 +27,18 @@ export class Toad {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 'frog'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(.12,1.,fF);'); };
     this.pose = [false, true].map(leap => { const o = new THREE.Mesh(frog(leap), m); o.castShadow = true; o.visible = !leap; this.g.add(o); return o; }); this.ready = true;
   }
-  free(x, z) { return Math.hypot(x, z) < 140 && !lakeNear(x, z, 1.02) && Math.hypot(x - ROCK.x, z - ROCK.z) > ROCK.r && this.world.trees.every(t => !t.ok || Math.abs(t.x - x) > 1 || Math.abs(t.z - z) > 1 || Math.hypot(t.x - x, t.z - z) > t.r * .6 + .12) && this.world.solids.every(t => Math.hypot(t.x - x, t.z - z) > t.r + .2); }
+  free(x, z) { return Math.hypot(x, z) < 140 && !lakeNear(x, z, 1.02) && this.world.trees.every(t => !t.ok || Math.abs(t.x - x) > 1 || Math.abs(t.z - z) > 1 || Math.hypot(t.x - x, t.z - z) > t.r * .6 + .12) && this.world.solids.every(t => Math.hypot(t.x - x, t.z - z) > t.r + .2); }
   // from just outside the view, across it
-  start(p, yaw, half) { for (let i = 0; i < 24; i++) { const s = Math.random() < .5 ? 1 : -1, a = yaw + s * (half + .12), d = 4 + Math.random() * 2.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (!this.free(x, z)) continue; Object.assign(this, { on: true, x, z, h: 0, dir: yaw - s * 1.45 + (Math.random() - .5) * .3, n: 0, wait: .3, k: -1, base: 0 }); this.base = this.dir; this.g.visible = true; return true; } return false; }
+  start(p, yaw, half, near = 4, edge = .12) { for (let i = 0; i < 24; i++) { const s = Math.random() < .5 ? 1 : -1, a = yaw + s * (half + edge), d = near + Math.random() * 2.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (!this.free(x, z) || Math.abs(ground(x, z) - ground(p.x, p.z)) > 2) continue; Object.assign(this, { on: true, x, z, h: 0, dir: yaw - s * 1.45 + (Math.random() - .5) * .3, n: 0, eager: 0, wait: .3, k: -1, base: 0 }); this.base = this.dir; this.g.visible = true; return true; } return false; }
+  // called by the F key: one comes in right away
+  call(p, yaw, half, low) { const d = Math.max(3.2, Math.min(9, 1.65 / Math.tan(Math.max(.12, low)) * 1.3)); for (const k of [1, 1, 1.4, .7, .45]) if (this.start(p, yaw, half, d * k, .03)) { this.wait = .05; this.eager = 4; return true; } return false; }
   update(dt, p, yaw, half, still) {
     if (!this.ready) return; if (!this.on) { this.next -= dt; if (this.next < 0 && still) this.next = this.start(p, yaw, half) ? P.toad * (.6 + Math.random() * .9) : 3; return; }
     const d = Math.hypot(p.x - this.x, p.z - this.z); if (d > 17 || (this.n > 9 && d > 11)) { this.on = this.g.visible = false; return; }
     let y = 0, pitch = 0, sq = 0;
     if (this.k < 0) { this.wait -= dt * (d < 1.7 ? 6 : 1); sq = Math.max(0, 1 - this.wait / .14) * .16 * (this.wait < .14 ? 1 : 0); sq += Math.sin(performance.now() * .006) * .012;
-      if (this.wait <= 0) { const L = .45 + Math.random() * .45, b = d < 1.7 ? Math.atan2(this.x - p.x, this.z - p.z) + Math.PI : this.base; this.k = 0; this.L = L; this.x0 = this.x; this.z0 = this.z; let ok = false; for (const o of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.1]) { const a = b + o + (Math.random() - .5) * .5, x = this.x - Math.sin(a) * L, z = this.z - Math.cos(a) * L; if (this.free(x, z)) { this.aim = a; this.x1 = x; this.z1 = z; ok = true; break; } } if (!ok) { this.on = this.g.visible = false; return; } this.n++; } }
-    else { this.k += dt / (.34 + this.L * .16); const k = Math.min(1, this.k); this.x = this.x0 + (this.x1 - this.x0) * k; this.z = this.z0 + (this.z1 - this.z0) * k; y = 4 * k * (1 - k) * (.1 + this.L * .22); pitch = (.5 - k) * -1.1; const q = Math.atan2(Math.sin(this.aim - this.dir), Math.cos(this.aim - this.dir)); this.dir += q * Math.min(1, dt * 14); if (k >= 1) { this.k = -1; this.wait = Math.random() < .3 ? 1.2 + Math.random() * 1.6 : .15 + Math.random() * .4; } }
-    const up = this.k >= 0 && this.k < .8; this.pose[0].visible = !up; this.pose[1].visible = up; this.g.position.set(this.x, height(this.x, this.z) + y, this.z); this.g.rotation.set(pitch, this.dir + Math.PI, 0, 'YXZ'); this.g.scale.set(.2 * (1 + sq * .4), .2 * (1 - sq), .2 * (1 + sq * .2));
+      if (this.wait <= 0) { const L = .45 + Math.random() * .45, b = d < 1.7 ? Math.atan2(this.x - p.x, this.z - p.z) + Math.PI : this.base; this.k = 0; this.L = L; this.x0 = this.x; this.z0 = this.z; let ok = false; for (const o of [0, .5, -.5, 1, -1, 1.6, -1.6, 2.4, -2.4, 3.1]) { const a = b + o + (Math.random() - .5) * .5, x = this.x - Math.sin(a) * L, z = this.z - Math.cos(a) * L; if (this.free(x, z) && Math.abs(ground(x, z) - ground(this.x, this.z)) < .75) { this.aim = a; this.x1 = x; this.z1 = z; ok = true; break; } } if (!ok) { this.on = this.g.visible = false; return; } this.n++; } }
+    else { this.k += dt / (.34 + this.L * .16); const k = Math.min(1, this.k); this.x = this.x0 + (this.x1 - this.x0) * k; this.z = this.z0 + (this.z1 - this.z0) * k; y = 4 * k * (1 - k) * (.1 + this.L * .22); pitch = (.5 - k) * -1.1; const q = Math.atan2(Math.sin(this.aim - this.dir), Math.cos(this.aim - this.dir)); this.dir += q * Math.min(1, dt * 14); if (k >= 1) { this.k = -1; this.wait = this.eager-- > 0 ? .1 : Math.random() < .3 ? 1.2 + Math.random() * 1.6 : .15 + Math.random() * .4; } }
+    const up = this.k >= 0 && this.k < .8; this.pose[0].visible = !up; this.pose[1].visible = up; this.g.position.set(this.x, ground(this.x, this.z) + y, this.z); this.g.rotation.set(pitch, this.dir + Math.PI, 0, 'YXZ'); this.g.scale.set(.2 * (1 + sq * .4), .2 * (1 - sq), .2 * (1 + sq * .2));
   }
 }

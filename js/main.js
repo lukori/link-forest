@@ -37,11 +37,13 @@ const pos = new THREE.Vector3(0, height(0, 3), 3); let cy = 0, cp = .06, speed =
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
+const wide = () => Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect * (1 - 2 * (camera.view ? camera.view.offsetX : 0) / innerWidth));   // half the visible width, without the list
 const begin = () => { document.body.classList.add('go'); drift = null; };
 addEventListener('keydown', e => {
   if (e.code === 'Escape') { ui.closeAll(); return; }
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || ui.modal() || e.metaKey || e.ctrlKey) return;
   if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
+  if (!e.repeat && e.code === 'KeyF') toad.call(pos, cy, wide(), camera.fov * Math.PI / 360 - cp);
   if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
 });
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
@@ -101,7 +103,7 @@ function step(dt) {
   // speed lifts you a little off the ground; stopping lets you down (a soft spring without bounce)
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
   camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
-  toad.update(dt, pos, cy, Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect), !jump && !drift && Math.abs(v) < 2.5);
+  toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5);
   world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
 }
 let last = performance.now(), slow = 0, fps = 60, fn = 0;
