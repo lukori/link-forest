@@ -21,7 +21,7 @@ function cleanURL(u) { let url = (u || '').trim(); if (url && !/^[a-z][a-z0-9+.-
 async function upload(f) { const ext = EXT[f.type]; if (!ext) throw new Error(/^video/.test(f.type) ? 'סרטונים רק כקישור' : 'סוג הקובץ לא נתמך'); const file = `${crypto.randomUUID()}.${ext}`, r = await fetch(`${BASE}/storage/v1/object/files/${file}`, { method: 'POST', headers: { ...head, 'Content-Type': f.type }, body: f }); if (!r.ok) throw new Error('הקובץ לא עלה'); return file; }
 const preview = async url => { try { return await call('/functions/v1/preview', { url }); } catch { return {}; } };   // a card without a preview is fine
 const cloud = {
-  readOnly: false, canEdit: id => !!keyOf(id),
+  readOnly: false, canEdit: () => true,   // anyone with the link may edit and delete (the database keeps the old versions)
   async list() { const r = await fetch(`${BASE}/rest/v1/cards?select=*&order=date.desc&limit=1000`, { headers: head }); if (!r.ok) throw new Error('המאגר לא עונה'); return (await r.json()).map(fix); },
   async add(item) {
     const url = cleanURL(item.url); let file = '', img = '', title = '';
@@ -36,6 +36,6 @@ const cloud = {
     if (p.url && p.url !== it.url) { const q = await preview(p.url); if (item.title === it.title && q.title) p.title = q.title; if (!p.img && !(it.file && it.file === it.img)) p.img = q.img || ''; }   // a new link brings its own title and picture
     return fix(await call('/rest/v1/rpc/update_card', { p_id: it.id, p, p_key: keyOf(it.id) }));
   },
-  async remove(id) { if (await call('/rest/v1/rpc/remove_card', { p_id: id, p_key: keyOf(id) }) !== true) throw new Error('אין הרשאה למחוק את הכרטיס הזה'); const k = keys(); delete k[id]; localStorage.setItem('forest-keys', JSON.stringify(k)); },
+  async remove(id) { if (await call('/rest/v1/rpc/remove_card', { p_id: id, p_key: keyOf(id) }) !== true) throw new Error('לא הצלחתי למחוק'); const k = keys(); delete k[id]; localStorage.setItem('forest-keys', JSON.stringify(k)); },
 };
 export const store = BASE && KEY ? cloud : local;

@@ -23,3 +23,6 @@
 
 - נקודות שחורות בצדי הכרטיס: ימין = הבא, שמאל = הקודם, במסלול סגור לפי קרבה (`tour` ב-`js/cards.js`).
 - עריכה: נקודה אדומה קטנה בפינה הימנית העליונה של כרטיס שהדפדפן הזה הוסיף. קישור המנהל (קובץ מקומי, לא במאגר) מאפשר לערוך ולמחוק הכול; הגיבוב שלו ב-`private.owner_keys`.
+
+## Shared cards (2026-12-04)
+The forest and the sea (link-sea) show the same cards from this Supabase project. Anyone with the link may add, edit and delete. Every deleted card is kept in `private.trash` and every edit keeps the old card in `private.edits` (restore from the dashboard). Limits per 10 minutes: 40 new cards, 60 edits, 15 deletes. The sea keeps its own positions in `sea_x`/`sea_y`. See `supabase/open-editing.sql`.
