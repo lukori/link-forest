@@ -1,43 +1,33 @@
-// Once in a long while a small green toad hops across the ground. The body is one smooth skin grown from a few soft shapes.
+// Once in a long while a small folded-paper frog hops across the ground.
 import * as THREE from 'three';
 import { height, lakeNear } from './world.js';
+import { ROCK } from './rock.js';
 import { P } from './params.js';
-const cap = (p, a, b, r0, r1) => { const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], px = p[0] - a[0], py = p[1] - a[1], pz = p[2] - a[2], h = Math.max(0, Math.min(1, (px * bx + py * by + pz * bz) / (bx * bx + by * by + bz * bz))); return Math.hypot(px - bx * h, py - by * h, pz - bz * h) - r0 - (r1 - r0) * h; };
-const ell = (p, c, r, tilt = 0) => { const s = Math.sin(tilt), k = Math.cos(tilt), x = p[0] - c[0], y0 = p[1] - c[1], z0 = p[2] - c[2], y = y0 * k - z0 * s, z = y0 * s + z0 * k, a = Math.hypot(x / r[0], y / r[1], z / r[2]), b = Math.hypot(x / r[0] / r[0], y / r[1] / r[1], z / r[2] / r[2]); return b < 1e-6 ? -Math.min(...r) : a * (a - 1) / b; };
-const sm = (a, b, k) => { const h = Math.max(0, Math.min(1, .5 + .5 * (b - a) / k)); return b + (a - b) * h - k * h * (1 - h); };
-function shape(leap) {
-  return (x, y, z) => {
-    const p = [Math.abs(x), y, z]; let d = ell(p, [0, .31, -.06], [.31, .235, .43], .22);
-    d = sm(d, ell(p, [0, .425, .35], [.245, .15, .25], -.02), .12); d = sm(d, ell(p, [0, .31, .33], [.19, .11, .2]), .1); d = sm(d, ell(p, [.15, .515, .36], [.085, .075, .105]), .045); d = sm(d, ell(p, [.2, .47, .12], [.06, .06, .13]), .05);
-    const arms = leap ? [[.2, .28, .2], [.29, .13, .36], [.23, .06, .56]] : [[.23, .28, .18], [.37, .16, .2], [.31, .035, .42]]; d = sm(d, cap(p, arms[0], arms[1], .09, .065), .06); d = sm(d, cap(p, arms[1], arms[2], .06, .042), .03);
-    const w = arms[2]; for (const [fx, fz] of [[-.07, .1], [0, .13], [.07, .1], [.1, .03]]) d = sm(d, cap(p, w, [w[0] + fx, leap ? w[1] - .03 : .02, w[2] + fz], .026, .016), .02);
-    const L = leap ? [[.18, .24, -.3], [.31, .2, -.62], [.24, .13, -.95], [.28, .06, -1.2]] : [[.2, .22, -.26], [.45, .22, .02], [.36, .08, -.32], [.47, .03, -.04]]; d = sm(d, cap(p, L[0], L[1], leap ? .13 : .15, .085), .07); d = sm(d, cap(p, L[1], L[2], .078, .055), .025); d = sm(d, cap(p, L[2], L[3], .05, .03), .03);
-    const e = L[3], dz = leap ? -1 : 1; for (const fx of [-.07, 0, .06, .11]) d = sm(d, cap(p, e, [e[0] + fx, leap ? e[1] - .02 : .018, e[2] + dz * (.15 - Math.abs(fx) * .5)], .022, .014), .02);
-    return d;
-  };
+// folded from a few flat pieces: every part is the hull of a handful of points
+const hull = pts => { const T = [], n = pts.length, v = pts.map(p => new THREE.Vector3(...p)), a = new THREE.Vector3(), b = new THREE.Vector3(), N = new THREE.Vector3(), o = v.reduce((s, p) => s.add(p), new THREE.Vector3()).divideScalar(n);
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) { N.crossVectors(a.subVectors(v[j], v[i]), b.subVectors(v[k], v[i])); if (N.length() < 1e-7) continue; N.normalize(); let p = 0, m = 0; for (const q of v) { const d = a.subVectors(q, v[i]).dot(N); if (d > 1e-5) p++; else if (d < -1e-5) m++; } if (p && m) continue; T.push(a.subVectors(o, v[i]).dot(N) > 0 ? [v[i], v[k], v[j]] : [v[i], v[j], v[k]]); } return T; };
+const both = l => l.flatMap(([x, y, z]) => x ? [[x, y, z], [-x, y, z]] : [[x, y, z]]);
+const ring = (c, d, r) => { const u = new THREE.Vector3(1, 0, 0).cross(d).normalize(), w = new THREE.Vector3().crossVectors(d, u); return [0, 1, 2, 3].map(i => { const a = i * 1.5708 + .785, q = new THREE.Vector3(...c).addScaledVector(u, Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r); return q.toArray(); }); };
+const bone = (a, b, ra, rb) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize(); return [...ring(a, d, ra), ...ring(b, d, rb)]; };
+function frog(leap) {
+  const P = [], C = [], green = [.30, .62, .10], pale = [.95, .85, .2], dark = [.012, .014, .012]; let sd = 3; const rnd = () => (sd = sd * 16807 % 2147483647) / 2147483647;
+  const add = (pts, col, mirror) => { for (const m of mirror ? [1, -1] : [1]) for (const t of hull(pts.map(p => [p[0] * m, p[1], p[2]]))) { const k = .93 + .14 * rnd(); for (const q of t) { P.push(q.x, q.y, q.z); C.push(col[0] * k, col[1] * k, col[2] * k); } } };
+  add(both([[.1, .1, -.5], [.22, .2, -.42], [.12, .36, -.42], [.17, .62, -.02], [.31, .4, -.04], [.2, .12, .02], [.16, .2, .28], [.25, .46, .22]]), green);
+  add(both([[.27, .5, .06], [.15, .7, .04], [.19, .77, .26], [.11, .71, .5], [.07, .6, .68], [.21, .53, .44]]), green);
+  add(both([[.262, .495, .07], [.205, .525, .44], [.066, .592, .672], [.1, .4, .34], [.15, .34, .14]]), pale);
+  { const g = new THREE.IcosahedronGeometry(.085, 0).attributes.position, e = []; for (let i = 0; i < 60; i++) { const q = [g.getX(i) * .75 + .19, g.getY(i) + .69, g.getZ(i) + .36]; if (!e.some(r => Math.hypot(r[0] - q[0], r[1] - q[1], r[2] - q[2]) < .01)) e.push(q); } add(e, dark, true); }
+  const foot = (c, a, l, w, y) => { for (const o of [-.55, 0, .55]) { const s = Math.sin(a + o), k = Math.cos(a + o), m = l * (o ? .85 : 1), at = (f, q, h) => [c[0] + s * m * f + k * q, y + h, c[2] + k * m * f - s * q]; add([at(-.1, -w * .5, 0), at(-.1, w * .5, 0), at(.75, -w, 0), at(.75, w, 0), at(1, 0, 0), at(0, 0, .05), at(.75, 0, .035)], green, true); } };
+  if (leap) { add(bone([.2, .38, .16], [.33, .2, .02], .1, .075), green, true); add(bone([.33, .2, .02], [.3, .08, -.2], .075, .05), green, true); foot([.3, 0, -.2], 2.8, .17, .03, .06); add(bone([.17, .26, -.32], [.34, .2, -.66], .15, .1), green, true); add(bone([.34, .2, -.66], [.24, .13, -1.02], .095, .055), green, true); foot([.24, 0, -1.02], 3, .28, .035, .11); }
+  else { add(bone([.21, .42, .16], [.36, .22, .12], .11, .08), green, true); add(bone([.36, .22, .12], [.32, .02, .28], .08, .05), green, true); foot([.32, 0, .28], .35, .2, .032, 0); add(bone([.2, .26, -.3], [.46, .34, .0], .15, .1), green, true); add(bone([.46, .34, .0], [.42, .07, -.36], .105, .06), green, true); add(bone([.42, .06, -.36], [.5, .025, -.1], .06, .04), green, true); foot([.5, 0, -.1], .5, .24, .035, 0); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
 }
-function skin(f, leap) {                        // surface nets over a small grid
-  const c = .026, x0 = -.68, y0 = -.05, z0 = leap ? -1.42 : -.6, nx = 53, ny = 27, nz = leap ? 84 : 48, at = (i, j, k) => i + nx * (j + ny * k), V = new Float32Array(nx * ny * nz); for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) V[at(i, j, k)] = f(x0 + i * c, y0 + j * c, z0 + k * c);
-  const id = new Int32Array(V.length).fill(-1), Q = [], I = [], E = [[0, 1], [0, 2], [0, 4], [1, 3], [1, 5], [2, 3], [2, 6], [3, 7], [4, 5], [4, 6], [5, 7], [6, 7]];
-  for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const v = []; for (let q = 0; q < 8; q++) v.push(V[at(i + (q & 1), j + (q >> 1 & 1), k + (q >> 2))]); let n = 0, X = 0, Y = 0, Z = 0; for (const [a, b] of E) { if ((v[a] < 0) === (v[b] < 0)) continue; const t = v[a] / (v[a] - v[b]); X += (a & 1) + ((b & 1) - (a & 1)) * t; Y += (a >> 1 & 1) + ((b >> 1 & 1) - (a >> 1 & 1)) * t; Z += (a >> 2) + ((b >> 2) - (a >> 2)) * t; n++; } if (n) { id[at(i, j, k)] = Q.length / 3; Q.push(x0 + (i + X / n) * c, y0 + (j + Y / n) * c, z0 + (k + Z / n) * c); } }
-  const quad = (a, b, d, e, flip) => { if (flip) I.push(a, d, b, b, d, e); else I.push(a, b, d, b, e, d); };
-  for (let k = 1; k < nz - 1; k++) for (let j = 1; j < ny - 1; j++) for (let i = 1; i < nx - 1; i++) { const s = V[at(i, j, k)] < 0; if (s !== V[at(i + 1, j, k)] < 0) quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j - 1, k)], id[at(i, j, k)], !s); if (s !== V[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], s); if (s !== V[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i - 1, j, k)], id[at(i, j, k)], !s); }
-  const g = new THREE.BufferGeometry(), N = new Float32Array(Q.length), h = .006; for (let i = 0; i < Q.length; i += 3) { const x = Q[i], y = Q[i + 1], z = Q[i + 2], a = f(x + h, y, z) - f(x - h, y, z), b = f(x, y + h, z) - f(x, y - h, z), d = f(x, y, z + h) - f(x, y, z - h), l = Math.hypot(a, b, d) || 1; N[i] = a / l; N[i + 1] = b / l; N[i + 2] = d / l; }
-  g.setAttribute('position', new THREE.Float32BufferAttribute(Q, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setIndex(I); return g;
-}
-const mat = (pars, color) => { const m = new THREE.MeshLambertMaterial(); m.customProgramCacheKey = () => 'toad' + color.length; m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vO=position;'); s.fragmentShader = 'varying vec3 vO;\n' + pars + s.fragmentShader.replace('#include <color_fragment>', color).replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(.12,1.,fF);'); }; return m; };
-const H3 = 'vec3 h3(vec3 p){ p=fract(p*vec3(.1031,.1030,.0973)); p+=dot(p,p.yxz+33.33); return fract((p.xxy+p.yxx)*p.zyx); }\n';
 export class Toad {
   constructor(scene, world) {
     this.world = world; this.next = P.toad * (.4 + Math.random() * .5); this.on = false; this.g = new THREE.Group(); this.g.visible = false; this.g.scale.setScalar(.2); scene.add(this.g);
-    const m = mat(H3 + `void blot(vec3 p,float s,float th,out float d,out float r){ vec3 q=p*s, i=floor(q); d=9.; r=0.; for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)for(int z=-1;z<2;z++){ vec3 c=i+vec3(x,y,z), h=h3(c+31.); if(h3(c+7.).x>th) continue; vec3 o=q-c-.2-h*.6; float e=length(o)-(.26+.26*h.y); if(e<d){ d=e; r=h.z; } } }\n`, `
-      vec3 p=vO; float lump=sin(p.x*47.)*sin(p.y*53.)*sin(p.z*43.); vec3 wp=p+.018*vec3(sin(p.y*31.+p.z*23.),sin(p.z*29.),sin(p.x*27.+p.y*19.)); float d,r,d2,r2; blot(wp,7.2,.72,d,r); blot(wp+5.,15.,.2,d2,r2); float top=smoothstep(.1,.26,p.y);
-      vec3 c=mix(vec3(.60,.50,.40),vec3(.46,.34,.27),smoothstep(.2,.9,lump*.5+.5)*.6); c=mix(vec3(.66,.60,.50),c,top); c=mix(c,vec3(.50,.09,.06),(1.-smoothstep(-.1,.04,d2))*top*smoothstep(.02,.16,abs(p.x))*.8);
-      vec3 sp=mix(vec3(.045,.075,.03),vec3(.13,.20,.085),smoothstep(.02,.16,-d)); c=mix(c,sp,(1.-smoothstep(-.02,.03,d))*smoothstep(.03,.16,p.y)); float mo=abs(p.y-.372-.02*smoothstep(.25,.0,abs(p.x))); c*=1.-.65*smoothstep(.011,.004,mo)*smoothstep(.22,.32,p.z); diffuseColor.rgb=c*(.9+.14*lump);`);
-    const em = mat('', `vec3 e=normalize(vec3(abs(vO.x),vO.yz)); vec3 f=normalize(vec3(.82,.12,.5)); float a=dot(e,f); vec3 u=e-f*a; float pu=length(vec2(dot(u,normalize(vec3(-.5,0.,.82)))*.62,u.y*1.5)); vec3 c=mix(vec3(.62,.50,.12),vec3(.25,.22,.05),smoothstep(.3,.75,length(u))); c*=.8+.4*sin(atan(u.y,u.x+u.z)*26.)*.4; c=mix(vec3(.004),c,smoothstep(.24,.28,pu)); c=mix(c,vec3(1.),smoothstep(.984,.99,dot(e,normalize(vec3(.7,.55,.6))))); diffuseColor.rgb=c*smoothstep(.2,.4,a);`);
-    this.pose = []; setTimeout(() => { for (const leap of [false, true]) { const o = new THREE.Mesh(skin(shape(leap), leap), m); o.castShadow = true; o.visible = !leap; this.g.add(o); this.pose.push(o); } const eg = new THREE.SphereGeometry(.07, 20, 16); for (const s of [-1, 1]) { const e = new THREE.Mesh(eg, em); e.position.set(s * .187, .522, .385); this.g.add(e); } this.ready = true; }, 2500);
+    const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 'frog'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(.12,1.,fF);'); };
+    this.pose = [false, true].map(leap => { const o = new THREE.Mesh(frog(leap), m); o.castShadow = true; o.visible = !leap; this.g.add(o); return o; }); this.ready = true;
   }
-  free(x, z) { return Math.hypot(x, z) < 140 && !lakeNear(x, z, 1.02) && this.world.trees.every(t => !t.ok || Math.abs(t.x - x) > 1 || Math.abs(t.z - z) > 1 || Math.hypot(t.x - x, t.z - z) > t.r * .6 + .12) && this.world.solids.every(t => Math.hypot(t.x - x, t.z - z) > t.r + .2); }
+  free(x, z) { return Math.hypot(x, z) < 140 && !lakeNear(x, z, 1.02) && Math.hypot(x - ROCK.x, z - ROCK.z) > ROCK.r && this.world.trees.every(t => !t.ok || Math.abs(t.x - x) > 1 || Math.abs(t.z - z) > 1 || Math.hypot(t.x - x, t.z - z) > t.r * .6 + .12) && this.world.solids.every(t => Math.hypot(t.x - x, t.z - z) > t.r + .2); }
   // from just outside the view, across it
   start(p, yaw, half) { for (let i = 0; i < 24; i++) { const s = Math.random() < .5 ? 1 : -1, a = yaw + s * (half + .12), d = 4 + Math.random() * 2.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (!this.free(x, z)) continue; Object.assign(this, { on: true, x, z, h: 0, dir: yaw - s * 1.45 + (Math.random() - .5) * .3, n: 0, wait: .3, k: -1, base: 0 }); this.base = this.dir; this.g.visible = true; return true; } return false; }
   update(dt, p, yaw, half, still) {
