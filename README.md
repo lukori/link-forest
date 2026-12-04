@@ -27,3 +27,6 @@
 ## Shared cards (2026-12-04)
 The forest and the sea (link-sea) show the same cards from this Supabase project. Anyone with the link may add, edit and delete. Every deleted card is kept in `private.trash` and every edit keeps the old card in `private.edits` (restore from the dashboard). Limits per 10 minutes: 40 new cards, 60 edits, 15 deletes. The sea keeps its own positions in `sea_x`/`sea_y`. See `supabase/open-editing.sql`.
 - אגמים: הולכים לתוך המים ונקודת המבט יורדת עד קו המים (`wade` ב-`js/main.js`). ליד כרטיס שצף על אגם (בתוך 6.5 מ׳) עומדים על המים בגובה רגיל. כרטיס שמיקומו באגם צף מעל המים.
+
+## Switch to the sea (2026-12-04)
+A bottom-left button (the same size and alignment as +) with a hand-drawn waves icon. It goes to https://lukori.github.io/link-sea/. The sea has a matching button with a trees icon. The cards are shared, and each site keeps its own layout.
