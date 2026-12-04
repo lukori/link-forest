@@ -75,15 +75,18 @@ const ui = new UI({ store, cards, goTo,
   async remove(id) { await store.remove(id); cards.remove(id); ui.refresh(); } });
 
 // the trampoline: press down, up and slow almost to a stop, the same way back, landing beside it
-function startLeap(T) { const [x, z] = tramps.beside(T, cy, world, cards); jump = { t: T, k: 0, y: 0, up: 0, x0: pos.x, z0: pos.z, x, z, H: calm ? Math.min(2, P.jump) : P.jump, tilt: calm ? 0 : 1 }; { let bd = 26, w = 0; for (const c of cards.list) { const dx = T.x - c.it.x, dz = T.z - c.it.z, d = Math.hypot(dx, dz), a = wrap(Math.atan2(dx, dz) - cy); if (d + Math.abs(a) * 8 < bd && Math.abs(a) < 2) { bd = d + Math.abs(a) * 8; w = Math.max(-.7, Math.min(.7, a)); } } jump.yaw = w; jump.yd = 0; }   // the look leans toward a nearby card
+// the trampoline throws you somewhere else: beside a card picked at random, far from this one (or just beside it when there is no card)
+function startLeap(T) { const far = cards.list.filter(c => Math.hypot(c.it.x - T.x, c.it.z - T.z) > 15), pool = far.length ? far : cards.list, c = pool[Math.floor(Math.random() * pool.length)], H = calm ? Math.min(2, P.jump) : P.jump, tilt = calm ? 0 : 1;
+  if (c) { const S = cards.stand(c), a = c.it.rot || 0; if (!c.tex) cards.load(c); jump = { t: T, k: 0, y: 0, up: 0, x0: pos.x, z0: pos.z, x: c.it.x + Math.sin(a) * S.d, z: c.it.z + Math.cos(a) * S.d, H, tilt, yaw: wrap(a - cy), yd: 0, p0: cp, pe: S.p, card: c, go: [.12, 1.92], turn: [.3, 1.8] }; }
+  else { const [x, z] = tramps.beside(T, cy, world, cards); jump = { t: T, k: 0, y: 0, up: 0, x0: pos.x, z0: pos.z, x, z, H, tilt, yaw: 0, yd: 0, go: [.75, 1.95], turn: [.1, 1] }; }
   tramps.armed = false; speed = side = glide = glideX = turn = sprint = 0; T.hold = 0; }
 function leap(dt) {
   const J = jump, PRE = .26, T = P.jumptime; J.k += dt; const s = (a, b, v) => { const q = Math.max(0, Math.min(1, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
   if (J.k < PRE) { const q = J.k / PRE; J.y = -.34 * Math.sin(q * Math.PI * .75) / Math.sin(Math.PI * .5); pos.x += (J.t.x - pos.x) * Math.min(1, dt * 9); pos.z += (J.t.z - pos.z) * Math.min(1, dt * 9); J.t.hold = Math.max(0, -J.y); J.x0 = pos.x; J.z0 = pos.z; J.y0 = J.y; return 0; }
   if (J.t.hold !== undefined) { delete J.t.hold; J.up = 1; }
   const u = (J.k - PRE) / T, w = Math.abs(1 - u); if (u >= 2) { pos.x = J.x; pos.z = J.z; jump = null; J.up = 0; kneeV = -2.6; world.clearAir = 1; return 0; }
-  J.y = J.H * (1 - Math.pow(w, 2.2)) + J.y0 * Math.max(0, 1 - u * 6) + .3 * Math.max(0, 1 - u); const e = s(.75, 1.95, u); pos.x = J.x0 + (J.x - J.x0) * e; pos.z = J.z0 + (J.z - J.z0) * e;
-  { const y = J.yaw * s(.1, 1, u); cy += y - J.yd; J.yd = y; } const look = s(.18, .85, u) * (1 - s(1.1, 1.85, u)) * J.tilt; world.clearAir = 1 - .62 * s(.2, .9, u) * (1 - s(1.1, 1.8, u)); return look;
+  J.y = J.H * (1 - Math.pow(w, 2.2)) + J.y0 * Math.max(0, 1 - u * 6) + .3 * Math.max(0, 1 - u); const e = s(J.go[0], J.go[1], u); pos.x = J.x0 + (J.x - J.x0) * e; pos.z = J.z0 + (J.z - J.z0) * e;
+  { const y = J.yaw * s(J.turn[0], J.turn[1], u); if (J.card) cp = J.p0 + (J.pe - J.p0) * s(.9, 1.9, u); cy += y - J.yd; J.yd = y; } const look = s(.18, .85, u) * (1 - s(1.1, 1.85, u)) * J.tilt; world.clearAir = 1 - .62 * s(.2, .9, u) * (1 - s(1.1, 1.8, u)); return look;
 }
 function step(dt) {
   t += dt; let v = 0, want = 0, look = 0; tramps.update(dt);
