@@ -64,7 +64,10 @@ export class Cards {
   constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hover = null; this.t = 0; }
   byId(id) { return this.list.find(c => c.it.id === id); }
   spot(x, z) { for (let r = 0; r < 60; r += .9) for (let k = 0; k < (r ? 12 : 1); k++) { const a = k / 12 * 6.283 + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.hypot(px, pz) < 142 && !lakeNear(px, pz, 1.1) && this.list.every(c => Math.hypot(c.it.x - px, c.it.z - pz) > 5) && (this.keepOff || []).every(t => Math.hypot(t.x - px, t.z - pz) > (t.keep || 4.5))) return [px, pz]; } return [x, z]; }
+  // a card that would stand in a lake, on the boulder or a trampoline (cards planted from elsewhere, like the sea) moves to the nearest dry free place, here only
+  dry(it) { const bad = (x, z) => lakeNear(x, z, 1.1) || (this.keepOff || []).some(t => Math.hypot(t.x - x, t.z - z) < (t.keep || 4.5) * .75); if (!bad(it.x, it.z)) return it; const [x, z] = this.spot(it.x, it.z); return { ...it, x, z }; }
   add(it, fresh) {
+    it = this.dry(it);
     const g = new THREE.Group(); g.position.set(it.x, height(it.x, it.z), it.z); g.rotation.y = it.rot || 0;
     const card = new THREE.Group(), paper = new THREE.Mesh(box, side), fm = own(new THREE.MeshBasicMaterial({ color: 0xffffff })), front = new THREE.Mesh(plane, fm);
     front.position.z = .0145; paper.castShadow = true; card.add(paper, front); g.add(card); this.scene.add(g);
@@ -86,7 +89,7 @@ export class Cards {
     this.tourKey = key; return this.loop = L;
   }
   beside(c, k) { const L = this.tour(), i = L.indexOf(c); return L.length > 1 ? L[(i + k + L.length) % L.length] : null; }
-  change(it) { const c = this.byId(it.id); if (!c) return; this.unload(c); c.it = it; this.load(c); }
+  change(it) { const c = this.byId(it.id); if (!c) return; this.unload(c); c.it = { ...it, x: c.it.x, z: c.it.z }; this.load(c); }
   // where to stand so that the card (and its thoughts) fit in view
   stand(c) { if (!c.it.thoughts) return { d: 4.2, p: .02 }; if (!c.th) { this.load(c); } const top = Math.max(c.h, c.it.img ? 1.75 : 0) + .55 + gapOf(c.it) + c.th.h, d = Math.min(6.4, Math.max(4.4, top * 1.22)); return { d, p: Math.max(0, Math.atan((top * .52 - 1.65) / d)) }; }
   remove(id) { const c = this.byId(id); if (!c) return; this.unload(c); this.scene.remove(c.g); this.list = this.list.filter(x => x !== c); this.world.solids = this.world.solids.filter(s => s.card !== id); }
