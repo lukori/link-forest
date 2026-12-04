@@ -48,7 +48,8 @@ addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur',
 // the forest carries you to a card; any key or drag lets go
 function goTo(c) {
   document.body.classList.add('go'); if (jump) { delete jump.t.hold; jump = null; world.clearAir = 1; } const S = cards.stand(c), a = c.it.rot || 0, x = c.it.x + Math.sin(a) * S.d, z = c.it.z + Math.cos(a) * S.d, d = Math.hypot(x - pos.x, z - pos.z);
-  let off = null; if (d > 1) { const ux = (x - pos.x) / d, uz = (z - pos.z) / d, s = (ROCK.x - pos.x) * ux + (ROCK.z - pos.z) * uz, l = (ROCK.x - pos.x) * -uz + (ROCK.z - pos.z) * ux, far = p => Math.hypot(p.x - ROCK.x, p.z - ROCK.z) > ROCK.r; if (s > 0 && s < d && Math.abs(l) < ROCK.r + 1.5 && far(pos) && far({ x, z })) { const a = (ROCK.r + 1.5 - Math.abs(l)) * (l > 0 ? -1 : 1); off = { x: -uz * a, z: ux * a, s: s / d, w: Math.min(.3, 6 / d) }; } }
+  const off = []; if (d > 1) { const ux = (x - pos.x) / d, uz = (z - pos.z) / d; for (const o of [{ x: ROCK.x, z: ROCK.z, r: ROCK.r + 1.5, w: 10, e: 6 }, ...cards.list.map(q => ({ x: q.it.x, z: q.it.z, r: 1.7, w: 2.2, e: 2 }))]) {
+    const s = (o.x - pos.x) * ux + (o.z - pos.z) * uz, l = (o.x - pos.x) * -uz + (o.z - pos.z) * ux, far = p => Math.hypot(p.x - o.x, p.z - o.z) > o.r - 1; if (s > 0 && s < d && Math.abs(l) < o.r && far(pos) && far({ x, z })) { const a = (o.r - Math.abs(l)) * (l > 0 ? -1 : 1); off.push({ x: -uz * a, z: ux * a, s: s / d, k: o.w, w: Math.min(.3, o.e / d) }); } } }   // around the boulder and other cards, not through them
   drift = { off, pe: S.p, x0: pos.x, z0: pos.z, x, z, y0: cy, p0: cp, go: d > 4 ? Math.atan2(pos.x - x, pos.z - z) : cy, end: a, d, k: 0, T: calm ? .01 : Math.min(P.travel, .9 + d * .028) }; speed = side = glide = glideX = 0;
 }
 // ---------- pointer ----------
@@ -56,11 +57,11 @@ const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(), ptr = new Map();
 const aim = e => { m2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(m2, camera); return cards.pick(ray); };
 canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, stick: e.pointerType === 'touch' && e.clientX < innerWidth * .42 && e.clientY > innerHeight * .35 }); if (document.activeElement) document.activeElement.blur(); });
 canvas.addEventListener('pointermove', e => {
-  const p = ptr.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = aim(e); cards.hover = h && h.d < 40 ? h.card : null; cards.hoverEdit = !!(h && h.edit); canvas.style.cursor = cards.hover ? 'pointer' : ''; } return; }
+  const p = ptr.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = aim(e); cards.hover = h && h.d < 40 ? h.card : null; cards.hoverAct = h && h.act; canvas.style.cursor = cards.hover ? 'pointer' : ''; } return; }
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy); if (p.moved > 6) begin();
   if (p.stick) { joy.x = Math.max(-1, Math.min(1, (p.x - p.sx) / 55)); joy.y = Math.max(-1, Math.min(1, (p.y - p.sy) / 55)); } else if (p.moved > 4) { cy += dx * .003; cp = Math.max(-1.1, Math.min(.9, cp - dy * .0023)); }
 });
-const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.edit && h.d < 12) ui.edit(h.card.it); else if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); } } };
+const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.act === 'edit' && h.d < 12) ui.edit(h.card.it); else if (h.act && h.act !== 'edit' && h.d < 12) { const n = cards.beside(h.card, h.act === 'next' ? 1 : -1); if (n) goTo(n); } else if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); } } };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); begin(); if (ui.modal()) return; const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY), m = (e.deltaMode === 1 ? 16 : 1) * (e.webkitDirectionInvertedFromDevice ? -1 : 1); if (ay > ax * .5) glide = Math.max(-6, Math.min(9, glide - e.deltaY * m * .022)); if (ax > ay * .5) glideX = Math.max(-2.6, Math.min(2.6, glideX + e.deltaX * m * .0165 * P.turn / 1.3)); }, { passive: false });
 
@@ -87,7 +88,7 @@ function step(dt) {
   if (jump) { look = leap(dt); }
   else if (drift) {
     const D = drift; D.k = Math.min(1, D.k + dt / D.T); const e = D.k * D.k * D.k * (D.k * (D.k * 6 - 15) + 10), s = (a, b) => { const q = Math.max(0, Math.min(1, (D.k - a) / (b - a))); return q * q * (3 - 2 * q); };
-    pos.x = D.x0 + (D.x - D.x0) * e; pos.z = D.z0 + (D.z - D.z0) * e; if (D.off) { const o = D.off, q = (e - o.s) * D.d / 10, b = Math.exp(-q * q) * Math.min(1, e / o.w) * Math.min(1, (1 - e) / o.w); pos.x += o.x * b; pos.z += o.z * b; } const a = D.y0 + wrap(D.go - D.y0) * s(0, .4); cy = a + wrap(D.end - a) * s(.5, 1); cp = D.p0 + (D.pe - D.p0) * s(0, .6); v = 1.5 * Math.sin(D.k * Math.PI); want = D.k < .58 ? Math.min(1, D.d / 16) : 0; if (D.k >= 1) drift = null;
+    pos.x = D.x0 + (D.x - D.x0) * e; pos.z = D.z0 + (D.z - D.z0) * e; for (const o of D.off) { const q = (e - o.s) * D.d / o.k, b = Math.exp(-q * q) * Math.min(1, e / o.w) * Math.min(1, (1 - e) / o.w); pos.x += o.x * b; pos.z += o.z * b; } const a = D.y0 + wrap(D.go - D.y0) * s(0, .4); cy = a + wrap(D.end - a) * s(.5, 1); cp = D.p0 + (D.pe - D.p0) * s(0, .6); v = 1.5 * Math.sin(D.k * Math.PI); want = D.k < .58 ? Math.min(1, D.d / 16) : 0; if (D.k >= 1) drift = null;
   } else {
     const on = !ui.modal(), k = n => on && keys.has(n) ? 1 : 0, top = (sprint = on && joy.y < -.9 ? Math.min(1, sprint + dt / 1.6) : 0, k('run') ? P.run : P.walk + (P.run - P.walk) * sprint), fx = k('f') - k('b') + (on ? -joy.y : 0), sx = k('r') - k('l'), tn = k('tr') - k('tl') + (on ? joy.x * .7 : 0);
     turn += (tn - turn) * Math.min(1, dt * 5); cy -= (turn * P.turn + glideX) * dt; speed += (fx * top - speed) * Math.min(1, dt * 3.5); side += (sx * top * .8 - side) * Math.min(1, dt * 3.5); glide *= Math.exp(-dt * 1.8); glideX *= Math.exp(-dt * 5); v = speed + glide; const lat = side; { const q = Math.max(0, Math.min(1, (v - P.walk * 1.1) / Math.max(1, P.run * .92 - P.walk * 1.1))); want = q * q * (3 - 2 * q); }
