@@ -24,8 +24,8 @@ const cloud = {
   readOnly: false, canEdit: () => true,   // anyone with the link may edit and delete (the database keeps the old versions)
   async list() { const r = await fetch(`${BASE}/rest/v1/cards?select=*&order=date.desc&limit=1000`, { headers: head }); if (!r.ok) throw new Error('המאגר לא עונה'); return (await r.json()).map(fix); },
   async add(item) {
-    const url = cleanURL(item.url); let file = '', img = '', title = '';
-    if (item.file) { file = await upload(item.file); if (item.file.type.startsWith('image/')) img = file; title = (item.fileName || '').replace(/\.[^.]+$/, ''); }
+    const url = cleanURL(item.url); let file = '', img = '', title = (item.title || '').trim();
+    if (item.file) { file = await upload(item.file); if (item.file.type.startsWith('image/')) img = file; title = title || (item.fileName || '').replace(/\.[^.]+$/, ''); }
     if (url) { const p = await preview(url); title = title || p.title; img = img || p.img || ''; title = title || new URL(url).hostname; }
     const key = crypto.randomUUID() + crypto.randomUUID(), c = await call('/rest/v1/rpc/add_card', { p: { name: item.name, topic: item.topic || '', note: item.note || '', thoughts: item.thoughts || '', title: (title || 'ללא שם').slice(0, 120), url, file, img, x: item.x, z: item.z, rot: item.rot }, p_key: key });
     localStorage.setItem('forest-keys', JSON.stringify({ ...keys(), [c.id]: key })); return fix(c);

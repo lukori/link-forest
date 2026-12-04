@@ -35,7 +35,7 @@ export class UI {
   }
   canEdit(it) { return !this.app.store.readOnly && this.app.store.canEdit(it.id); }
   // the form writes a new card, or changes an existing one
-  fill(it) { this.it = it || null; this.file = null; $('f-file').value = ''; for (const k of ['url', 'title', 'topic', 'note', 'thoughts']) $('f-' + k).value = it ? it[k] || '' : ''; if (it) $('f-name').value = it.name; $('row-title').hidden = $('f-del').hidden = !it; $('f-go').textContent = it ? 'לשמור' : 'להוסיף'; this.unsure(); this.show(); }
+  fill(it) { this.it = it || null; this.file = null; $('f-file').value = ''; for (const k of ['url', 'title', 'topic', 'note', 'thoughts']) $('f-' + k).value = it ? it[k] || '' : ''; if (it) $('f-name').value = it.name; $('f-del').hidden = !it; $('f-go').textContent = it ? 'לשמור' : 'להוסיף'; this.unsure(); this.show(); }
   unsure() { clearTimeout(this.sure); this.sure = 0; $('f-del').textContent = 'למחוק'; }
   edit(it) { if (!this.canEdit(it)) return; if (innerWidth < 700) this.toggle(false); this.fill(it); $('f-err').textContent = ''; $('form-wrap').hidden = false; $('form').scrollTop = 0; }
   plant() { if (this.app.store.readOnly) return; if (this.it) { this.fill(null); $('f-name').value = ''; } $('form-wrap').hidden = false; $('f-err').textContent = ''; $('f-name').value ||= localStorage.getItem('forest-name') || ''; if (matchMedia('(hover:hover)').matches) ($('f-name').value ? $('f-url') : $('f-name')).focus({ preventScroll: true }); }
