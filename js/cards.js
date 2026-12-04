@@ -1,6 +1,6 @@
 // A card is a sheet of white paper standing in the forest: picture, title, a few words. Its height follows its content.
 import * as THREE from 'three';
-import { height, lakeNear } from './world.js';
+import { height, lakeNear, waterAt } from './world.js';
 
 const CW = 1.9, TW = 720, PAD = 44;
 export const fdate = d => new Date(d).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: 'numeric' });
@@ -64,11 +64,11 @@ export class Cards {
   constructor(scene, world) { this.scene = scene; this.world = world; this.list = []; this.hover = null; this.t = 0; }
   byId(id) { return this.list.find(c => c.it.id === id); }
   spot(x, z) { for (let r = 0; r < 60; r += .9) for (let k = 0; k < (r ? 12 : 1); k++) { const a = k / 12 * 6.283 + r, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if (Math.hypot(px, pz) < 142 && !lakeNear(px, pz, 1.1) && this.list.every(c => Math.hypot(c.it.x - px, c.it.z - pz) > 5) && (this.keepOff || []).every(t => Math.hypot(t.x - px, t.z - pz) > (t.keep || 4.5))) return [px, pz]; } return [x, z]; }
-  // a card that would stand in a lake, on the boulder or a trampoline (cards planted from elsewhere, like the sea) moves to the nearest dry free place, here only
-  dry(it) { const bad = (x, z) => lakeNear(x, z, 1.1) || (this.keepOff || []).some(t => Math.hypot(t.x - x, t.z - z) < (t.keep || 4.5) * .75); if (!bad(it.x, it.z)) return it; const [x, z] = this.spot(it.x, it.z); return { ...it, x, z }; }
+  // a card that would stand on the boulder or a trampoline (cards planted from elsewhere, like the sea) moves to the nearest free place, here only. Over a lake it floats.
+  dry(it) { const bad = (x, z) => (this.keepOff || []).some(t => Math.hypot(t.x - x, t.z - z) < (t.keep || 4.5) * .75); if (!bad(it.x, it.z)) return it; const [x, z] = this.spot(it.x, it.z); return { ...it, x, z }; }
   add(it, fresh) {
     it = this.dry(it);
-    const g = new THREE.Group(); g.position.set(it.x, height(it.x, it.z), it.z); g.rotation.y = it.rot || 0;
+    const g = new THREE.Group(); g.position.set(it.x, Math.max(height(it.x, it.z), waterAt(it.x, it.z) + .12), it.z); g.rotation.y = it.rot || 0;
     const card = new THREE.Group(), paper = new THREE.Mesh(box, side), fm = own(new THREE.MeshBasicMaterial({ color: 0xffffff })), front = new THREE.Mesh(plane, fm);
     front.position.z = .0145; paper.castShadow = true; card.add(paper, front); g.add(card); this.scene.add(g);
     this.world.clear(it.x, it.z, 2); this.world.clear(it.x + Math.sin(g.rotation.y) * 2.8, it.z + Math.cos(g.rotation.y) * 2.8, 2); this.world.solids.push({ x: it.x, z: it.z, r: .6, card: it.id });
