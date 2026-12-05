@@ -38,12 +38,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
 const wide = () => Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect * (1 - 2 * (camera.view ? camera.view.offsetX : 0) / innerWidth));   // half the visible width, without the list
+const frog = () => toad.call(pos, cy, wide(), camera.fov * Math.PI / 360 - cp);   // F, or a double tap on empty ground, calls a frog
+let lastTap = null;
 const begin = () => { document.body.classList.add('go'); drift = null; };
 addEventListener('keydown', e => {
   if (e.code === 'Escape') { ui.closeAll(); return; }
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || ui.modal() || e.metaKey || e.ctrlKey) return;
   if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
-  if (!e.repeat && e.code === 'KeyF') toad.call(pos, cy, wide(), camera.fov * Math.PI / 360 - cp);
+  if (!e.repeat && e.code === 'KeyF') frog();
   if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
 });
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
@@ -63,7 +65,7 @@ canvas.addEventListener('pointermove', e => {
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy); if (p.moved > 6) begin();
   if (p.stick) { if (p.moved > 4) { glide = Math.max(-6, Math.min(9, glide - dy * .055)); glideX = Math.max(-2.6, Math.min(2.6, glideX + dx * .02 * P.turn / 1.3)); } }   // like two fingers on a trackpad: a swipe pushes you on and fades else if (p.moved > 4) { cy += dx * .003; cp = Math.max(-1.1, Math.min(.9, cp - dy * .0023)); }
 });
-const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.act === 'edit' && h.d < 12) ui.edit(h.card.it); else if (h.act && h.act !== 'edit' && h.d < 12) { const n = cards.beside(h.card, h.act === 'next' ? 1 : -1); if (n) goTo(n); } else if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); } } };
+const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.act === 'edit' && h.d < 12) ui.edit(h.card.it); else if (h.act && h.act !== 'edit' && h.d < 12) { const n = cards.beside(h.card, h.act === 'next' ? 1 : -1); if (n) goTo(n); } else if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); lastTap = null; } else { const n = performance.now(); if (lastTap && n - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 45) { frog(); lastTap = null; } else lastTap = { t: n, x: e.clientX, y: e.clientY }; } } };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); begin(); if (ui.modal()) return; const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY), m = (e.deltaMode === 1 ? 16 : 1) * (e.webkitDirectionInvertedFromDevice ? -1 : 1); if (ay > ax * .5) glide = Math.max(-6, Math.min(9, glide - e.deltaY * m * .022)); if (ax > ay * .5) glideX = Math.max(-2.6, Math.min(2.6, glideX + e.deltaX * m * .0165 * P.turn / 1.3)); }, { passive: false });
 
