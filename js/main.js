@@ -57,17 +57,17 @@ function goTo(c) {
 // ---------- pointer ----------
 const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(), ptr = new Map();
 const aim = e => { m2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(m2, camera); return cards.pick(ray); };
-canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, stick: e.pointerType === 'touch' && e.clientX < innerWidth * .42 && e.clientY > innerHeight * .35 }); if (document.activeElement) document.activeElement.blur(); });
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, stick: e.pointerType === 'touch' && ![...ptr.values()].some(q => q.stick) }); if (document.activeElement) document.activeElement.blur(); });
 canvas.addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = aim(e); cards.hover = h && h.d < 40 ? h.card : null; cards.hoverAct = h && h.act; canvas.style.cursor = cards.hover ? 'pointer' : ''; } return; }
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy); if (p.moved > 6) begin();
-  if (p.stick) { joy.x = Math.max(-1, Math.min(1, (p.x - p.sx) / 55)); joy.y = Math.max(-1, Math.min(1, (p.y - p.sy) / 55)); } else if (p.moved > 4) { cy += dx * .003; cp = Math.max(-1.1, Math.min(.9, cp - dy * .0023)); }
+  if (p.stick) { if (p.moved > 4) { glide = Math.max(-6, Math.min(9, glide - dy * .055)); glideX = Math.max(-2.6, Math.min(2.6, glideX + dx * .02 * P.turn / 1.3)); } }   // like two fingers on a trackpad: a swipe pushes you on and fades else if (p.moved > 4) { cy += dx * .003; cp = Math.max(-1.1, Math.min(.9, cp - dy * .0023)); }
 });
 const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.act === 'edit' && h.d < 12) ui.edit(h.card.it); else if (h.act && h.act !== 'edit' && h.d < 12) { const n = cards.beside(h.card, h.act === 'next' ? 1 : -1); if (n) goTo(n); } else if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); } } };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); begin(); if (ui.modal()) return; const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY), m = (e.deltaMode === 1 ? 16 : 1) * (e.webkitDirectionInvertedFromDevice ? -1 : 1); if (ay > ax * .5) glide = Math.max(-6, Math.min(9, glide - e.deltaY * m * .022)); if (ax > ay * .5) glideX = Math.max(-2.6, Math.min(2.6, glideX + e.deltaX * m * .0165 * P.turn / 1.3)); }, { passive: false });
 
-if (matchMedia('(hover:none)').matches) $('help').textContent = 'צד שמאל ללכת, צד ימין להסתכל';
+if (matchMedia('(hover:none)').matches) $('help').textContent = 'להחליק למעלה ללכת, לצדדים להסתובב';
 cards.canEdit = it => ui.canEdit(it);
 const ui = new UI({ store, cards, goTo,
   async plant(form) { const [x, z] = cards.spot(pos.x - Math.sin(cy) * 4, pos.z - Math.cos(cy) * 4), it = await store.add({ ...form, x, z, rot: Math.atan2(pos.x - x, pos.z - z) }); document.body.classList.add('go'); const c = cards.add(it, true); ui.refresh(); goTo(c); },
