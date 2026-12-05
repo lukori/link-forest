@@ -31,3 +31,4 @@ The forest and the sea (link-sea) show the same cards from this Supabase project
 ## Switch to the sea (2026-12-04)
 A bottom-left button (the same size and alignment as +) with a hand-drawn waves icon. It goes to https://lukori.github.io/link-sea/. The sea has a matching button with a trees icon. The cards are shared, and each site keeps its own layout.
 - מגע: כמו שתי אצבעות בטראקפד. החלקה באצבע אחת בכל מקום: למעלה דוחפת קדימה (ונעצרת לאט), למטה אחורה, לצדדים מסובבת. אצבע שנייה גוררת את המבט. נגיעה קצרה בכרטיס פותחת אותו.
+- דשא: `meadow` (1) שטיח דשא מלא בהשראת infinite-world (להבים בודדים, צפוף); `?meadow=0` מחזיר את הגבעולים והאדמה הקודמים. עוגן לפני השינוי: `checkpoint-before-full-grass`.
