@@ -12,7 +12,7 @@ const sm = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
 // one terrain formula, in JS and GLSL
 const hill = (x, z) => 2.4 * Math.sin(x * .021 + 1.3) * Math.cos(z * .024) + 1.15 * Math.sin(x * .053 + z * .041) + .45 * Math.sin(x * .11 - z * .09 + 2);
 // small lakes: x, z, radius. The ground flattens around each and dips in the middle.
-const LAKES = [[-13, -19, 7.5], [24, 6, 9], [-34, 20, 8], [9, 40, 8.5], [36, -36, 9], [-30, -46, 8], [-70, -20, 11], [72, 30, 11], [20, -84, 10], [-40, 78, 11]].map(([x, z, r]) => ({ x, z, r, h: hill(x, z), w: hill(x, z) - .45 }));
+export const LAKES = [[-13, -19, 7.5], [24, 6, 9], [-34, 20, 8], [9, 40, 8.5], [36, -36, 9], [-30, -46, 8], [-70, -20, 11], [72, 30, 11], [20, -84, 10], [-40, 78, 11]].map(([x, z, r]) => ({ x, z, r, h: hill(x, z), w: hill(x, z) - .45 }));
 export const height = (x, z) => { let h = hill(x, z), dip = 0; for (const l of LAKES) { const d2 = ((x - l.x) ** 2 + (z - l.z) ** 2) / (l.r * l.r); if (d2 > 9) continue; h += (l.h - h) * Math.exp(-d2 / 2.2); dip += 1.6 * Math.exp(-d2 * 2); } return h - dip + sm(R - 5, R + 70, Math.hypot(x, z)) * 30; };
 export const waterAt = (x, z) => { for (const l of LAKES) if ((x - l.x) ** 2 + (z - l.z) ** 2 < l.r * l.r * 1.2) return l.w; return -99; };
 export const lakeNear = (x, z, k) => LAKES.some(l => (x - l.x) ** 2 + (z - l.z) ** 2 < (l.r * k) ** 2);
@@ -38,7 +38,7 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
  float fLow = exp( -max( 0., cameraPosition.y + vFogDir.y + 1.5 ) * .33 );
  float fF = 1. - exp( - pow( vFogDepth * fogDensity * ( 1. + fLow * ${f(P.mist * 1.6)} ), 2.6 ) );
  float fS = pow( max( 0., dot( normalize( vFogDir ), vec3(${f(SUN.x)},${f(SUN.y)},${f(SUN.z)}) ) ), 4. );
- gl_FragColor.rgb = mix( gl_FragColor.rgb, vec3( mix( ${f(MIST)}, ${f(GLOW)}, fS ) ), fF );
+ gl_FragColor.rgb = mix( gl_FragColor.rgb, mix( fogColor, vec3(${f(GLOW)}), fS * step( .5, fogColor.r ) ), fF );   // fogColor is the mist, or the water when you are under it
 #endif`;
 
 const foliage = (() => {                       // brush strokes, tileable
@@ -215,7 +215,7 @@ export function buildWorld(scene) {
   };
 
   W.clear = (x, z, d) => { for (const t of W.trees) if (Math.hypot(t.x - x, t.z - z) < d) t.ok = false; lx = 1e9; };
-  W.update = (dt, pl, cam) => { W.cull(cam); U.time.value += dt; U.wind.value = P.wind; U.player.value.copy(pl); W.flies.material.uniforms.uA.value = P.butterflies; U.grass.value = P.grass; U.flowers.value = P.flowers; W.birds(dt, cam); scene.fog.density = U.fog.value = P.fog * (W.clearAir || 1); hemi.intensity = P.ambient; sun.intensity = P.sun; sky.position.copy(cam.position);
+  W.update = (dt, pl, cam) => { W.cull(cam); U.time.value += dt; U.wind.value = P.wind; U.player.value.copy(pl); W.flies.material.uniforms.uA.value = P.butterflies; U.grass.value = P.grass; U.flowers.value = P.flowers; W.birds(dt, cam); U.fog.value = P.fog * (W.clearAir || 1); { const k = W.under || 0; scene.fog.density = U.fog.value + (.21 - U.fog.value) * k; scene.fog.color.setRGB(MIST + (.035 - MIST) * k, MIST + (.11 - MIST) * k, MIST + (.10 - MIST) * k); } hemi.intensity = P.ambient; sun.intensity = P.sun; sky.position.copy(cam.position);
     const s = 60 / 1024 * 4, tx = Math.round(pl.x / s) * s, tz = Math.round(pl.z / s) * s; sun.target.position.set(tx, pl.y, tz); sun.position.set(tx, pl.y, tz).addScaledVector(SUN, 90); };
   W.collide = (p, r) => { for (const l of [W.trees, W.solids]) for (const t of l) { if (t.ok === false) continue; const dx = p.x - t.x, dz = p.z - t.z, m = t.r + r; if (Math.abs(dx) > m || Math.abs(dz) > m) continue; const d = Math.hypot(dx, dz); if (d < m && d > .001) { p.x = t.x + dx / d * m; p.z = t.z + dz / d * m; } } const q = Math.hypot(p.x, p.z); if (q > R) { p.x *= R / q; p.z *= R / q; } };
   return W;
