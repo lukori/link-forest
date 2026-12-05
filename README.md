@@ -31,4 +31,4 @@ The forest and the sea (link-sea) show the same cards from this Supabase project
 ## Switch to the sea (2026-12-04)
 A bottom-left button (the same size and alignment as +) with a hand-drawn waves icon. It goes to https://lukori.github.io/link-sea/. The sea has a matching button with a trees icon. The cards are shared, and each site keeps its own layout.
 - מגע: כמו שתי אצבעות בטראקפד. החלקה באצבע אחת בכל מקום: למעלה דוחפת קדימה (ונעצרת לאט), למטה אחורה, לצדדים מסובבת. אצבע שנייה גוררת את המבט. נגיעה קצרה בכרטיס פותחת אותו.
-- מתחת למים: עומדים בלי לזוז בתוך אגם `dive` (2, היה 4) שניות ושוקעים. דגים, אצות ובועות (`js/under.js`). ממשיכים ללכת מתחת למים, וכשהמים רדודים (פחות מ־55 ס״מ) עולים.
+- מתחת למים: עומדים בלי לזוז בתוך אגם `dive` (1, היה 2, ולפני כן 4) שניות ושוקעים. דגים, אצות ובועות (`js/under.js`). ממשיכים ללכת מתחת למים, וכשהמים רדודים (פחות מ־55 ס״מ) עולים.
