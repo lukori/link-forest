@@ -109,24 +109,6 @@ function cypressMat() {
   return m;
 }
 
-// a full meadow: a dense carpet of single blades, dark at the root and light at the tip, that travels with the visitor (instead of the old tufts; ?meadow=0 brings those back)
-function meadow(scene) {
-  const N = innerWidth < 700 ? 90000 : 150000, S = 38, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, 0, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.instanceCount = N;
-  const o = new Float32Array(N * 4); for (let i = 0; i < N; i++) o.set([rnd() * S, rnd() * S, rnd(), rnd()], i * 4); g.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4));
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
-  m.onBeforeCompile = s => {
-    s.uniforms.uT = U.time; s.uniforms.uW = U.wind; s.uniforms.uP = U.player; s.uniforms.uG = U.grass;
-    s.vertexShader = 'attribute vec4 o; uniform float uT,uW,uG; uniform vec3 uP; varying vec3 vG;\n' + GLSL + s.vertexShader.replace('#include <begin_vertex>', `
-      vec2 c=mod(o.xy-uP.xz+${f(S / 2)},${f(S)})-${f(S / 2)}+uP.xz; float dd=length(c-uP.xz), a=o.z*6.283, n=vn(c*.11)*.7+vn(c*.45)*.3, th=terrainH(c);
-      float hh=(.26+.16*o.w+.14*n)*smoothstep(.0,.14,th-wl(c))*(1.-smoothstep(${f(S * .3)},${f(S * .5)},dd))*uG;
-      vec3 transformed=vec3(position.x*(.075+.03*o.w+dd*.002),position.y*hh,0.); float t=position.y*position.y, w=sin(uT*1.1+c.x*.18+c.y*.13)+.45*sin(uT*2.7+c.x*.7+c.y*.8);
-      vec2 ben=vec2(w*.13*uW+.1*cos(a*3.),w*.08*uW+.1*sin(a*3.))*hh*t, away=c-uP.xz; float push=1.-smoothstep(.2,1.,length(away)); ben+=normalize(away+1e-4)*push*.35*t; transformed.y*=1.-push*.5;
-      transformed=vec3(transformed.x*cos(a),transformed.y,transformed.x*sin(a)); transformed.xz+=ben+c; transformed.y+=th-.03; vG=vec3(position.y,n,o.w);`);
-    s.fragmentShader = 'varying vec3 vG;\n' + s.fragmentShader.replace('#include <color_fragment>', 'vec3 base=vec3(.10,.20,.055)*(.85+.3*vG.y), tip=mix(vec3(.30,.50,.13),vec3(.44,.58,.18),vG.z)*(.8+.4*vG.y); diffuseColor.rgb=mix(base,tip,smoothstep(.0,1.,vG.x));');
-  };
-  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; scene.add(mesh);
-}
-
 export function buildWorld(scene) {
   const W = { trees: [], solids: [] };
   scene.fog = new THREE.FogExp2(new THREE.Color(MIST, MIST, MIST), P.fog);
@@ -141,7 +123,7 @@ export function buildWorld(scene) {
 
   const gg = new THREE.PlaneGeometry(480, 480, 260, 260).rotateX(-Math.PI / 2), gp = gg.attributes.position; for (let i = 0; i < gp.count; i++) gp.setY(i, height(gp.getX(i), gp.getZ(i))); gg.computeVertexNormals();
   const gm = new THREE.MeshLambertMaterial({ color: 0xffffff });
-  gm.onBeforeCompile = s => { s.uniforms.uS = { value: soil }; s.vertexShader = 'varying vec2 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW=position.xz;'); s.fragmentShader = 'uniform sampler2D uS; varying vec2 vW;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n vec2 r2=mat2(.8,-.6,.6,.8)*vW; float sa=texture2D(uS,vW*.31).r, sb=texture2D(uS,r2*.083).r, pt=vn(vW*.16); float gd=(.28+.28*pt)*max(.1,1.+(sa-.5)*2.3)*max(.2,1.+(sb-.5)*1.5); float wet=1.-smoothstep(0.,.5,terrainH(vW)-wl(vW)); gd*=1.-.55*wet; diffuseColor.rgb=vec3(gd)*vec3(1.,1.02,.5+.4*pt);' + (P.meadow ? ' float mn=vn(vW*.11)*.7+vn(vW*.45)*.3; vec3 mc=vec3(.10,.20,.055)*(.85+.3*mn)*(.8+.4*sa); diffuseColor.rgb=mix(mc,diffuseColor.rgb,wet*.8+.2*(1.-smoothstep(-.02,.1,terrainH(vW)-wl(vW))));' : '')); };
+  gm.onBeforeCompile = s => { s.uniforms.uS = { value: soil }; s.vertexShader = 'varying vec2 vW;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vW=position.xz;'); s.fragmentShader = 'uniform sampler2D uS; varying vec2 vW;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n vec2 r2=mat2(.8,-.6,.6,.8)*vW; float sa=texture2D(uS,vW*.31).r, sb=texture2D(uS,r2*.083).r, pt=vn(vW*.16); float gd=(.28+.28*pt)*max(.1,1.+(sa-.5)*2.3)*max(.2,1.+(sb-.5)*1.5); float wet=1.-smoothstep(0.,.5,terrainH(vW)-wl(vW)); gd*=1.-.55*wet; diffuseColor.rgb=vec3(gd)*vec3(1.,1.02,.5+.4*pt);'); };
   const ground = new THREE.Mesh(gg, gm); ground.receiveShadow = true; scene.add(ground);
 
   // ---------- cypresses everywhere, on a jittered grid ----------
@@ -180,7 +162,7 @@ export function buildWorld(scene) {
     const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ color: 0x8a8a8a }), 130); for (let i = 0; i < 130; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * R, x = Math.cos(a) * r, z = Math.sin(a) * r, k = Math.pow(rnd(), 2.4) * .7 + .12; D.position.set(x, height(x, z) + k * .1, z); D.rotation.set(rnd(), rnd() * 6, rnd()); D.scale.set(k * rr(.9, 1.5), k * rr(.6, .9), k); D.updateMatrix(); m.setMatrixAt(i, D.matrix); } m.castShadow = m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
 
   // ---------- grass: a patch that travels with the visitor ----------
-  if (P.meadow) meadow(scene); else { const N = 26000, S = 44, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.32, .5, 0, .32, .5, 0, 0, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]); g.instanceCount = N;
+  { const N = 26000, S = 44, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.32, .5, 0, .32, .5, 0, 0, 1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setIndex([0, 1, 2, 2, 1, 3, 2, 3, 4]); g.instanceCount = N;
     const o = new Float32Array(N * 4); for (let i = 0; i < N; i++) o.set([rnd() * S, rnd() * S, rnd(), rnd()], i * 4); g.setAttribute('o', new THREE.InstancedBufferAttribute(o, 4));
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
     m.onBeforeCompile = s => {
@@ -202,7 +184,7 @@ export function buildWorld(scene) {
     const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uT = U.time; s.uniforms.uW = U.wind; s.uniforms.uP = U.player; s.uniforms.uN = U.flowers;
       s.vertexShader = 'attribute vec4 o; attribute float hd; uniform float uT,uW,uN; uniform vec3 uP; varying vec3 vC; varying float vHd;\n' + GLSL + s.vertexShader.replace('#include <begin_vertex>', `
         vec2 c=mod(o.xy-uP.xz+${f(S / 2)},${f(S)})-${f(S / 2)}+uP.xz; float th=terrainH(c), dr=vn(c*.14+31.), on=step(1.-uN*.75,o.w)*step(.44,dr+o.w*.12)*smoothstep(-.02,.1,th-wl(c))*(1.-smoothstep(13.,18.,length(c-uP.xz)));
-        float ht=(.2+.28*fract(o.z*7.)+${P.meadow ? .22 : 0})*on, a=o.z*44., sz=(.045+.035*fract(o.w*9.))*on; vec3 q=position; bool head=hd>.01; vec3 transformed=head?vec3(q.x*sz,ht+(q.y-1.)*sz,q.z*sz):vec3(q.x*.16*on,q.y*ht,0.);
+        float ht=(.2+.28*fract(o.z*7.))*on, a=o.z*44., sz=(.045+.035*fract(o.w*9.))*on; vec3 q=position; bool head=hd>.01; vec3 transformed=head?vec3(q.x*sz,ht+(q.y-1.)*sz,q.z*sz):vec3(q.x*.16*on,q.y*ht,0.);
         if(head){ float tl=.55; transformed.yz=vec2(ht,0.)+mat2(cos(tl),-sin(tl),sin(tl),cos(tl))*(transformed.yz-vec2(ht,0.)); } transformed.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*transformed.xz;
         float k=transformed.y/.4; transformed.x+=sin(uT*1.3+c.x*.3+c.y*.2)*.06*uW*k*k; transformed.xz+=c; transformed.y+=th-.01; float kind=fract(o.z*13.7)*.65+vn(c*.11+9.)*.35; 
         vC=kind<.43?vec3(.93,.36,.52):kind<.55?vec3(.82,.10,.10):kind<.72?vec3(.98,.72,.16):vec3(.95,.80,.86); vC=head?mix(vec3(.9,.66,.2),vC,smoothstep(.5,.9,hd)):vec3(.16,.28,.1); vHd=hd;`);

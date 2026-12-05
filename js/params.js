@@ -2,7 +2,7 @@
 export const DEF = {
   travel: [2.6, .5, 10, .2], walk: [4.8, 1, 14, .4], run: [10, 3, 25, 1], turn: [1.3, .4, 4, .1], toad: [150, 5, 900, 15], jump: [28, 2, 60, 2], jumptime: [1.6, .5, 3, .05], tilt: [.76, 0, 1.4, .05], lift: [1.8, 0, 8, .2], rise: [1.5, .3, 5, .1], fall: [2, .3, 6, .1], eye: [1.65, .5, 8, .25], spacing: [2.1, 1.8, 6, .1],
   fog: [.028, 0, .08, .002], mist: [.4, 0, 3, .1], sun: [2.6, 0, 6, .15], ambient: [2.5, 0, 5, .1],
-  wind: [1, 0, 4, .2], grass: [1, 0, 2, .1], meadow: [1, 0, 1, 1], butterflies: [1, 0, 3, .2], birds: [24, 6, 120, 4], life: [1, 0, 3, .2], flowers: [1, 0, 3, .2], tone: [1, 0, 1.6, .1], green: [1, 0, 1.6, .1], grain: [.035, 0, .2, .01],
+  wind: [1, 0, 4, .2], grass: [1, 0, 2, .1], butterflies: [1, 0, 3, .2], birds: [24, 6, 120, 4], life: [1, 0, 3, .2], flowers: [1, 0, 3, .2], tone: [1, 0, 1.6, .1], green: [1, 0, 1.6, .1], grain: [.035, 0, .2, .01],
 };
 const q = new URLSearchParams(location.search);
 export const P = {};
