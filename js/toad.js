@@ -26,14 +26,23 @@ export class Toad {
     this.world = world; this.next = P.toad * (.4 + Math.random() * .5); this.on = false; this.g = new THREE.Group(); this.g.visible = false; this.g.scale.setScalar(.2); scene.add(this.g);
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 'frog'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(.12,1.,fF);'); };
     this.pose = [false, true].map(leap => { const o = new THREE.Mesh(frog(leap), m); o.castShadow = true; o.visible = !leap; this.g.add(o); return o; }); this.ready = true;
+    // now and then (never twice within 5 minutes) the frog that comes is a darker one with a small yellow crown
+    this.m = m; this.dark = m.clone(); this.dark.color.setRGB(.1, .13, .09); this.dark.onBeforeCompile = m.onBeforeCompile; this.dark.customProgramCacheKey = m.customProgramCacheKey; this.clock = 0; this.lastKing = -1e9;
+    { const P3 = [], C = [], gold = [1, .78, .08], add = pts => { for (const t of hull(pts)) { const k = .9 + .15 * Math.random(); for (const q of t) { P3.push(q.x, q.y, q.z); C.push(gold[0] * k, gold[1] * k, gold[2] * k); } } }, at = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
+      add([...Array(10)].flatMap((_, i) => [at(i / 10 * 6.283, .11, 0), at(i / 10 * 6.283, .115, .05)]));   // the band
+      for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .31; add([at(a - .32, .115, .045), at(a + .32, .115, .045), at(a, .095, .045), at(a, .12, .16)]); }   // five points
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+      this.crown = new THREE.Mesh(g, m); this.crown.position.set(0, .75, .24); this.crown.rotation.x = -.18; this.crown.scale.setScalar(1.35); this.crown.castShadow = true; this.crown.visible = false; this.g.add(this.crown); }
   }
   free(x, z) { return Math.hypot(x, z) < 140 && !lakeNear(x, z, 1.02) && this.world.trees.every(t => !t.ok || Math.abs(t.x - x) > 1 || Math.abs(t.z - z) > 1 || Math.hypot(t.x - x, t.z - z) > t.r * .6 + .12) && this.world.solids.every(t => Math.hypot(t.x - x, t.z - z) > t.r + .2); }
   // from just outside the view, across it
-  start(p, yaw, half, near = 4, edge = .12) { for (let i = 0; i < 24; i++) { const s = Math.random() < .5 ? 1 : -1, a = yaw + s * (half + edge), d = near + Math.random() * 2.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (!this.free(x, z) || Math.abs(ground(x, z) - ground(p.x, p.z)) > 2) continue; Object.assign(this, { on: true, x, z, h: 0, dir: yaw - s * 1.45 + (Math.random() - .5) * .3, n: 0, eager: 0, wait: .3, k: -1, base: 0 }); this.base = this.dir; this.g.visible = true; return true; } return false; }
+  start(p, yaw, half, near = 4, edge = .12) { for (let i = 0; i < 24; i++) { const s = Math.random() < .5 ? 1 : -1, a = yaw + s * (half + edge), d = near + Math.random() * 2.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (!this.free(x, z) || Math.abs(ground(x, z) - ground(p.x, p.z)) > 2) continue; Object.assign(this, { on: true, x, z, h: 0, dir: yaw - s * 1.45 + (Math.random() - .5) * .3, n: 0, eager: 0, wait: .3, k: -1, base: 0 }); this.base = this.dir; this.g.visible = true; this.dress(); return true; } return false; }
+  // the crowned one: by chance (about one frog in three), and never within 5 minutes of the last
+  dress() { const king = this.clock - this.lastKing >= 300 && Math.random() < .35; if (king) this.lastKing = this.clock; this.king = king; this.crown.visible = king; for (const o of this.pose) o.material = king ? this.dark : this.m; }
   // called by the F key: one comes in right away
   call(p, yaw, half, low) { const d = Math.max(3.2, Math.min(9, 1.65 / Math.tan(Math.max(.12, low)) * 1.3)); for (const k of [1, 1, 1.4, .7, .45]) if (this.start(p, yaw, half, d * k, .03)) { this.wait = .05; this.eager = 4; return true; } return false; }
   update(dt, p, yaw, half, still) {
-    if (!this.ready) return; if (!this.on) { this.next -= dt; if (this.next < 0 && still) this.next = this.start(p, yaw, half) ? P.toad * (.6 + Math.random() * .9) : 3; return; }
+    if (!this.ready) return; this.clock += dt; if (!this.on) { this.next -= dt; if (this.next < 0 && still) this.next = this.start(p, yaw, half) ? P.toad * (.6 + Math.random() * .9) : 3; return; }
     const d = Math.hypot(p.x - this.x, p.z - this.z); if (d > 17 || (this.n > 9 && d > 11)) { this.on = this.g.visible = false; return; }
     let y = 0, pitch = 0, sq = 0;
     if (this.k < 0) { this.wait -= dt * (d < 1.7 ? 6 : 1); sq = Math.max(0, 1 - this.wait / .14) * .16 * (this.wait < .14 ? 1 : 0); sq += Math.sin(performance.now() * .006) * .012;
