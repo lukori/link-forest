@@ -41,14 +41,16 @@ const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a)
 const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
 const wide = () => Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect * (1 - 2 * (camera.view ? camera.view.offsetX : 0) / innerWidth));   // half the visible width, without the list
 const frog = () => toad.call(pos, cy, wide(), camera.fov * Math.PI / 360 - cp);   // F, or a double tap on empty ground, calls a frog
-let lastTap = null;
+let lastTap = null, tw = null, tw2 = 0;
+// T, or a double tap with two fingers on a phone: straight to the foot of the ladder tree
+const toLadder = () => { if (!ladder.t) return; const L = ladder, f = L.stand(L.g0); travel(f.x + L.side.x * 1.6, f.z + L.side.z * 1.6, Math.atan2(L.side.x, L.side.z), .12); };
 const begin = () => { document.body.classList.add('go'); drift = null; };
 addEventListener('keydown', e => {
   if (e.code === 'Escape') { ui.closeAll(); return; }
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || ui.modal() || e.metaKey || e.ctrlKey) return;
   if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
   if (!e.repeat && e.code === 'KeyF') frog();
-  if (!e.repeat && e.code === 'KeyT' && ladder.t) { const L = ladder, f = L.stand(L.g0); travel(f.x + L.side.x * 1.6, f.z + L.side.z * 1.6, Math.atan2(L.side.x, L.side.z), .12); }   // T: straight to the foot of the ladder
+  if (!e.repeat && e.code === 'KeyT') toLadder();
   if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
 });
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
@@ -63,13 +65,15 @@ function travel(x, z, a, pe) { document.body.classList.add('go'); climb = hop = 
 // ---------- pointer ----------
 const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(), ptr = new Map();
 const aim = e => { m2.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(m2, camera); return cards.pick(ray); };
-canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, stick: e.pointerType === 'touch' && ![...ptr.values()].some(q => q.stick) }); if (document.activeElement) document.activeElement.blur(); });
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); const now = performance.now(); if (e.pointerType === 'touch') tw = ptr.size === 1 && [...ptr.values()].every(q => now - q.t0 < 220) ? { t: now, ok: true } : ptr.size ? null : tw; ptr.set(e.pointerId, { t0: now, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, moved: 0, stick: e.pointerType === 'touch' && ![...ptr.values()].some(q => q.stick) }); if (document.activeElement) document.activeElement.blur(); });
 canvas.addEventListener('pointermove', e => {
   const p = ptr.get(e.pointerId); if (!p) { if (e.pointerType === 'mouse') { const h = aim(e); cards.hover = h && h.d < 40 ? h.card : null; cards.hoverAct = h && h.act; canvas.style.cursor = cards.hover ? 'pointer' : ''; } return; }
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY; p.moved += Math.abs(dx) + Math.abs(dy); if (p.moved > 6) begin();
   if (p.stick) { if (p.moved > 4) { glide = Math.max(-6, Math.min(9, glide - dy * .055)); glideX = Math.max(-2.6, Math.min(2.6, glideX + dx * .02 * P.turn / 1.3)); } }   // like two fingers on a trackpad: a swipe pushes you on and fades else if (p.moved > 4) { cy += dx * .003; cp = Math.max(-1.1, Math.min(.9, cp - dy * .0023)); }
 });
-const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0; if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.act === 'edit' && h.d < 12) ui.edit(h.card.it); else if (h.act && h.act !== 'edit' && h.d < 12) { const n = cards.beside(h.card, h.act === 'next' ? 1 : -1); if (n) goTo(n); } else if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); lastTap = null; } else { const n = performance.now(); if (lastTap && n - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 45) { frog(); lastTap = null; } else lastTap = { t: n, x: e.clientX, y: e.clientY }; } } };
+const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.stick) joy.x = joy.y = 0;
+  if (tw) { if (p.moved > 12) tw.ok = false; if (!ptr.size) { const n = performance.now(); if (tw.ok && n - tw.t < 400) { if (n - tw2 < 600) { tw2 = 0; toLadder(); } else tw2 = n; } tw = null; } return; }   // a two-finger tap is not a card tap
+  if (p.moved < 7 && e.type === 'pointerup') { const h = aim(e); if (h) { if (h.act === 'edit' && h.d < 12) ui.edit(h.card.it); else if (h.act && h.act !== 'edit' && h.d < 12) { const n = cards.beside(h.card, h.act === 'next' ? 1 : -1); if (n) goTo(n); } else if (h.d < 12) ui.openItem(h.card.it); else goTo(h.card); lastTap = null; } else { const n = performance.now(); if (lastTap && n - lastTap.t < 380 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 45) { frog(); lastTap = null; } else lastTap = { t: n, x: e.clientX, y: e.clientY }; } } };
 canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
 canvas.addEventListener('wheel', e => { e.preventDefault(); begin(); if (ui.modal()) return; const ax = Math.abs(e.deltaX), ay = Math.abs(e.deltaY), m = (e.deltaMode === 1 ? 16 : 1) * (e.webkitDirectionInvertedFromDevice ? -1 : 1); if (ay > ax * .5) glide = Math.max(-6, Math.min(9, glide - e.deltaY * m * .022)); if (ax > ay * .5) glideX = Math.max(-2.6, Math.min(2.6, glideX + e.deltaX * m * .0165 * P.turn / 1.3)); }, { passive: false });
 
