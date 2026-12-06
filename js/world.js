@@ -4,7 +4,7 @@ import { P } from './params.js';
 
 export const R = 150;                         // walkable radius
 const SUN = new THREE.Vector3(-.62, .36, -.72).normalize();
-const U = { time: { value: 0 }, wind: { value: 1 }, player: { value: new THREE.Vector3() }, grass: { value: 1 }, flowers: { value: 1 }, fog: { value: P.fog } };
+const U = { time: { value: 0 }, wind: { value: 1 }, player: { value: new THREE.Vector3() }, grass: { value: 1 }, flowers: { value: 1 }, fog: { value: P.fog }, keep: { value: new THREE.Vector2(1e5, 1e5) } };
 let seed = 7;
 const rnd = () => { seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const rr = (a, b) => a + rnd() * (b - a), f = n => n.toFixed(5);
@@ -75,12 +75,12 @@ function pineTrunk() {
   tube([[0, -.3, 0], [.12, 2, .1], [-.15, 4, 0], [.2, 5.6, 0]], .27, .15); tube([[.1, 5, 0], [.4, 6, .1], [.5, 7, 0]], .15, .06); tube([[0, 4.6, 0], [-.6, 5.7, .5], [-1.1, 6.5, .9]], .1, .04); tube([[.1, 5, 0], [1, 5.8, -.5], [1.8, 6.4, -.9]], .1, .04);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.setAttribute('au', new THREE.Float32BufferAttribute(A, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
-const giveWay = 'transformed.xz*=mix(.04,1.,smoothstep(.35,1.5,length(instanceMatrix[3].xz-cameraPosition.xz)));';   // trees give way to the visitor
+const giveWay = 'transformed.xz*=mix(.04,1.,max(step(length(instanceMatrix[3].xz-uKeep),.05),smoothstep(.35,1.5,length(instanceMatrix[3].xz-cameraPosition.xz))));';   // trees give way to the visitor (all but the ladder tree, at uKeep)
 // brown bark: grooves running up the trunk (sampled on a circle, so there is no seam)
 function barkMat() {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = s => {
-    s.vertexShader = 'attribute vec2 au; varying vec3 vB; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uKeep = U.keep; s.vertexShader = 'attribute vec2 au; uniform vec2 uKeep; varying vec3 vB; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vB=vec3(au,position.y); vS=instanceMatrix[3].x*3.1+instanceMatrix[3].z; ${giveWay}`);
     s.fragmentShader = 'varying vec3 vB; varying float vS;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', `vec2 q=normalize(vB.xy); float y=vB.z, fade=1.-smoothstep(16.,42.,vFogDepth);
       vec2 w=vec2(vn(vec2(y*1.6,vS))-.5,vn(vec2(y*1.3,vS+9.))-.5)*.5; float g1=vn((q+w)*4.5+vec2(y*.22,vS)), g2=vn((q+w*.6)*12.+vec2(y*.7,-vS));
@@ -94,8 +94,8 @@ function barkMat() {
 function cypressMat() {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = s => {
-    s.uniforms.uT = U.time; s.uniforms.uW = U.wind; s.uniforms.uF = { value: foliage };
-    s.vertexShader = 'uniform float uT,uW; varying vec3 vL; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    s.uniforms.uT = U.time; s.uniforms.uW = U.wind; s.uniforms.uF = { value: foliage }; s.uniforms.uKeep = U.keep;
+    s.vertexShader = 'uniform float uT,uW; uniform vec2 uKeep; varying vec3 vL; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
       vL=position; vS=instanceMatrix[3].x*3.1+instanceMatrix[3].z; ${giveWay}
       float k=position.y*position.y*.0016; transformed.x+=sin(uT*.7+vS*.09)*k*uW; transformed.z+=cos(uT*.55+vS*.07)*k*.6*uW;`);
     s.fragmentShader = 'uniform sampler2D uF; varying vec3 vL; varying float vS;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
@@ -130,11 +130,11 @@ export function buildWorld(scene) {
   const D = new THREE.Object3D(), STEP = P.spacing, kinds = [0, 1, 2].map(v => ({ list: [], v })), pine = { list: [], pine: true }; kinds.push(pine);
   for (let gx = -R - 34; gx < R + 34; gx += STEP) for (let gz = -R - 34; gz < R + 34; gz += STEP) {
     const x = gx + rr(-.42, .42) * STEP, z = gz + rr(-.42, .42) * STEP; const gl = Math.sin(x * .13) * Math.sin(z * .11 + 1); if (Math.hypot(x, z) > R + 34 || Math.hypot(x, z) < 5 || lakeNear(x, z, 1.08)) continue;
-    if (gl > .3 || rnd() < .035) { if (gl <= .3 || rnd() < .15) { const s = rr(.75, 1.25), v = rr(.03, .09); D.position.set(x, height(x, z) - .1, z); D.rotation.set(rr(-.04, .04), rnd() * 6.28, rr(-.04, .04)); D.scale.set(s, s * rr(.9, 1.2), s); D.updateMatrix(); const t = { x, z, r: .3 * s, ok: true, m: D.matrix.clone(), col: new THREE.Color(v, v * 1.06, v * .35) }; W.trees.push(t); pine.list.push(t); continue; } if (rnd() < .68) continue; }
+    if (gl > .3 || rnd() < .035) { if (gl <= .3 || rnd() < .15) { const s = rr(.75, 1.25), v = rr(.03, .09); D.position.set(x, height(x, z) - .1, z); D.rotation.set(rr(-.04, .04), rnd() * 6.28, rr(-.04, .04)); D.scale.set(s, s * rr(.9, 1.2), s); D.updateMatrix(); const t = { x, z, r: .3 * s, ok: true, pine: true, m: D.matrix.clone(), col: new THREE.Color(v, v * 1.06, v * .35) }; W.trees.push(t); pine.list.push(t); continue; } if (rnd() < .68) continue; }
     const w = rr(.42, .78), h = Math.pow(rnd(), 1.4) * .95 + .5, v = Math.pow(rnd(), 2) * .1 + .022; D.position.set(x, height(x, z) - .1, z); D.rotation.set(rr(-.025, .025), rnd() * 6.28, rr(-.025, .025)); D.scale.set(w, h * rr(.95, 1.15), w); D.updateMatrix();
     const t = { x, z, r: .7 * w, ok: true, m: D.matrix.clone(), col: new THREE.Color(v, v, v * (1 - .9 * Math.pow(rnd(), 1.3))) }; W.trees.push(t); kinds[Math.floor(rnd() * 3)].list.push(t);
   }
-  const cm = cypressMat(), tm = new THREE.MeshLambertMaterial({ color: 0x161616 }); tm.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + giveWay); };
+  const cm = cypressMat(), tm = new THREE.MeshLambertMaterial({ color: 0x161616 }); tm.onBeforeCompile = s => { s.uniforms.uKeep = U.keep; s.vertexShader = 'uniform vec2 uKeep;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + giveWay); };
   const MN = 900, MF = 2600, tr = new THREE.InstancedMesh(new THREE.CylinderGeometry(.16, .28, 1.4, 6, 1, true).translate(0, .1, 0), tm, MN * 3); tr.frustumCulled = false; scene.add(tr);
   for (const K of kinds) { const mk = (g, n, sh) => { const o = new THREE.InstancedMesh(g, cm, n); o.frustumCulled = false; o.castShadow = sh; o.setColorAt(0, new THREE.Color()); scene.add(o); return o; }; if (K.pine) { K.near = mk(crown(3), 200, true); K.far = mk(crown(1), 400, false); K.trunk = new THREE.InstancedMesh(pineTrunk(), barkMat(), 600); K.trunk.frustumCulled = false; K.trunk.castShadow = true; scene.add(K.trunk); } else { K.near = mk(cypress(20, 12, K.v * 2 + 1), MN, true); K.far = mk(cypress(6, 6, K.v * 2 + 1), MF, false); } }
   let lx = 1e9, lz = 0, la = 0, lf = 0, lw = 0; const dir = new THREE.Vector3();
@@ -217,6 +217,7 @@ export function buildWorld(scene) {
   W.clear = (x, z, d) => { for (const t of W.trees) if (Math.hypot(t.x - x, t.z - z) < d) t.ok = false; lx = 1e9; };
   W.update = (dt, pl, cam) => { W.cull(cam); U.time.value += dt; U.wind.value = P.wind; U.player.value.copy(pl); W.flies.material.uniforms.uA.value = P.butterflies; U.grass.value = P.grass; U.flowers.value = P.flowers; W.birds(dt, cam); U.fog.value = P.fog * (W.clearAir || 1); { const k = W.under || 0; scene.fog.density = U.fog.value + (.21 - U.fog.value) * k; scene.fog.color.setRGB(MIST + (.035 - MIST) * k, MIST + (.11 - MIST) * k, MIST + (.10 - MIST) * k); } hemi.intensity = P.ambient; sun.intensity = P.sun; sky.position.copy(cam.position);
     const s = 60 / 1024 * 4, tx = Math.round(pl.x / s) * s, tz = Math.round(pl.z / s) * s; sun.target.position.set(tx, pl.y, tz); sun.position.set(tx, pl.y, tz).addScaledVector(SUN, 90); };
+  W.keep = (x, z) => U.keep.value.set(x, z);   // this tree stays solid when you come close
   W.collide = (p, r) => { for (const l of [W.trees, W.solids]) for (const t of l) { if (t.ok === false) continue; const dx = p.x - t.x, dz = p.z - t.z, m = t.r + r; if (Math.abs(dx) > m || Math.abs(dz) > m) continue; const d = Math.hypot(dx, dz); if (d < m && d > .001) { p.x = t.x + dx / d * m; p.z = t.z + dz / d * m; } } const q = Math.hypot(p.x, p.z); if (q > R) { p.x *= R / q; p.z *= R / q; } };
   return W;
 }

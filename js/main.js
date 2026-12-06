@@ -6,6 +6,7 @@ import { P, DEF, DEBUG, setParam } from './params.js';
 import { buildWorld, height, waterAt } from './world.js';
 import { ROCK, rockAt, ground, rocks } from './rock.js';
 import { Under } from './under.js';
+import { Ladder } from './ladder.js';
 import { Toad } from './toad.js';
 import { Tramps } from './tramp.js';
 import { Cards } from './cards.js';
@@ -30,11 +31,11 @@ const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value
       float gr=clamp((c0.g-c0.b)/max(L,.002)*1.3,0.,1.); vec3 c=mix(blue,leaf,clamp((.22+gr*.78)*green,0.,1.2));
       c=mix(vec3(l),c,tone); c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.+.3*life)); s.a=mix(1.,s.a,min(1.,life+step(s.a,.02))); gl_FragColor=vec4(mix(srgb(c0),c,clamp(s.a,0.,1.)),1.); }` });
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(grade);
-const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); rocks(scene, world); cards.keepOff = [...tramps.list, { x: ROCK.x, z: ROCK.z, keep: 14 }]; const toad = new Toad(scene, world), under = new Under(scene);
+const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); rocks(scene, world); cards.keepOff = [...tramps.list, { x: ROCK.x, z: ROCK.z, keep: 14 }]; const toad = new Toad(scene, world), under = new Under(scene), ladder = new Ladder(scene, world);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 68 : 52; const o = w >= 700 && !document.body.classList.contains('closed') ? 116 : 0; camera.setViewOffset(w, h, o, 0, w, h); world.flies.material.uniforms.uPx.value = ratio * h / 900; }
 
 // ---------- state ----------
-const pos = new THREE.Vector3(0, height(0, 3), 3); let wade = 0, sink = 0, still = 0, diving = false, cy = 0, cp = .06, speed = 0, side = 0, glide = 0, glideX = 0, turn = 0, squeeze = 0, bob = 0, air = 0, airV = 0, sprint = 0, jump = null, knee = 0, kneeV = 0, drift = null, t = 0;
+const pos = new THREE.Vector3(0, height(0, 3), 3); let wade = 0, sink = 0, still = 0, diving = false, cy = 0, cp = .06, speed = 0, side = 0, glide = 0, glideX = 0, turn = 0, squeeze = 0, bob = 0, air = 0, airV = 0, sprint = 0, jump = null, climb = null, hop = null, knee = 0, kneeV = 0, drift = null, t = 0;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
@@ -52,7 +53,7 @@ addEventListener('keydown', e => {
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
 // the forest carries you to a card; any key or drag lets go
 function goTo(c) {
-  document.body.classList.add('go'); if (jump) { delete jump.t.hold; jump = null; world.clearAir = 1; } const S = cards.stand(c), a = c.it.rot || 0, x = c.it.x + Math.sin(a) * S.d, z = c.it.z + Math.cos(a) * S.d, d = Math.hypot(x - pos.x, z - pos.z);
+  document.body.classList.add('go'); climb = hop = null; if (jump) { delete jump.t.hold; jump = null; world.clearAir = 1; } const S = cards.stand(c), a = c.it.rot || 0, x = c.it.x + Math.sin(a) * S.d, z = c.it.z + Math.cos(a) * S.d, d = Math.hypot(x - pos.x, z - pos.z);
   const off = []; if (d > 1) { const ux = (x - pos.x) / d, uz = (z - pos.z) / d; for (const o of [{ x: ROCK.x, z: ROCK.z, r: ROCK.r + 1.5, w: 10, e: 6 }, ...cards.list.map(q => ({ x: q.it.x, z: q.it.z, r: 1.7, w: 2.2, e: 2 }))]) {
     const s = (o.x - pos.x) * ux + (o.z - pos.z) * uz, l = (o.x - pos.x) * -uz + (o.z - pos.z) * ux, far = p => Math.hypot(p.x - o.x, p.z - o.z) > o.r - 1; if (s > 0 && s < d && Math.abs(l) < o.r && far(pos) && far({ x, z })) { const a = (o.r - Math.abs(l)) * (l > 0 ? -1 : 1); off.push({ x: -uz * a, z: ux * a, s: s / d, k: o.w, w: Math.min(.3, o.e / d) }); } } }   // around the boulder and other cards, not through them
   drift = { off, pe: S.p, x0: pos.x, z0: pos.z, x, z, y0: cy, p0: cp, go: d > 4 ? Math.atan2(pos.x - x, pos.z - z) : cy, end: a, d, k: 0, T: calm ? .01 : Math.min(P.travel, .9 + d * .028) }; speed = side = glide = glideX = 0;
@@ -91,6 +92,13 @@ function leap(dt) {
   J.y = J.H * (1 - Math.pow(w, 2.2)) + J.y0 * Math.max(0, 1 - u * 6) + .3 * Math.max(0, 1 - u); const e = s(J.go[0], J.go[1], u); pos.x = J.x0 + (J.x - J.x0) * e; pos.z = J.z0 + (J.z - J.z0) * e;
   { const y = J.yaw * s(J.turn[0], J.turn[1], u); if (J.card) cp = J.p0 + (J.pe - J.p0) * s(.9, 1.9, u); cy += y - J.yd; J.yd = y; } const look = s(.18, .85, u) * (1 - s(1.1, 1.85, u)) * J.tilt; world.clearAir = 1 - .62 * s(.2, .9, u) * (1 - s(1.1, 1.8, u)); return look;
 }
+// the ladder: forward climbs, back climbs down; keep going at the top and you jump down past the tree
+function climbStep(dt, v) {
+  if (hop) { const H = hop; H.k += dt / 1.15; const u = Math.min(1, H.k), e = u * u * (3 - 2 * u); pos.x = H.x0 + (H.x1 - H.x0) * e; pos.z = H.z0 + (H.z1 - H.z0) * e; pos.y = H.y0 + (H.y1 - H.y0) * u * u + 3.2 * u * (1 - u); if (u >= 1) { hop = null; kneeV = -3.2; } return; }
+  const C = climb, g = ladder.g0, H = ladder.top - g; C.h = Math.max(-.01, Math.min(H, C.h + v * dt * P.climb)); if (C.h <= 0 && v < -.2) { climb = null; return; }
+  const f = ladder.stand(g + C.h), k = Math.min(1, dt * 8); pos.x += (f.x - pos.x) * k; pos.z += (f.z - pos.z) * k; pos.y += (g + Math.max(0, C.h) - pos.y) * k;
+  C.top = C.h >= H - .01 && v > .5 ? C.top + dt : 0; if (C.top > .8) { const L = ladder.landing(); hop = { k: 0, x0: pos.x, z0: pos.z, y0: pos.y, x1: L.x, z1: L.z, y1: L.y }; climb = null; }
+}
 function step(dt) {
   t += dt; let v = 0, want = 0, look = 0; tramps.update(dt);
   if (jump) { look = leap(dt); }
@@ -100,14 +108,16 @@ function step(dt) {
   } else {
     const on = !ui.modal(), k = n => on && keys.has(n) ? 1 : 0, top = (sprint = on && joy.y < -.9 ? Math.min(1, sprint + dt / 1.6) : 0, k('run') ? P.run : P.walk + (P.run - P.walk) * sprint), fx = k('f') - k('b') + (on ? -joy.y : 0), sx = k('r') - k('l'), tn = k('tr') - k('tl') + (on ? joy.x * .7 : 0);
     turn += (tn - turn) * Math.min(1, dt * 5); cy -= (turn * P.turn + glideX) * dt; speed += (fx * top - speed) * Math.min(1, dt * 3.5); side += (sx * top * .8 - side) * Math.min(1, dt * 3.5); glide *= Math.exp(-dt * 1.8); glideX *= Math.exp(-dt * 5); v = speed + glide; const lat = side; { const q = Math.max(0, Math.min(1, (v - P.walk * 1.1) / Math.max(1, P.run * .92 - P.walk * 1.1))); want = q * q * (3 - 2 * q); }
+    if (climb || hop) { want = 0; climbStep(dt, v); } else {
     const s = Math.sin(cy), c = Math.cos(cy), ox = pos.x, oz = pos.z, go = Math.hypot(v, lat) * dt; pos.x += (-s * v + c * lat) * dt; pos.z += (-c * v - s * lat) * dt; world.collide(pos, .25 - squeeze); { const g0 = ground(ox, oz), dx = pos.x - ox, dz = pos.z - oz, l = Math.hypot(dx, dz); if (l > 1e-4 && rockAt(pos.x, pos.z) > height(pos.x, pos.z)) { const up = Math.max(0, (ground(pos.x, pos.z) - g0) / l), k = Math.max(.24, 1 / (1 + up * .85)); pos.x = ox + dx * k; pos.z = oz + dz * k; } }   // climbing is slower the steeper it is
    
     squeeze = go > .01 && rockAt(pos.x, pos.z) < height(pos.x, pos.z) && Math.hypot(pos.x - ox, pos.z - oz) < go * .5 ? Math.min(.75, squeeze + dt * 1.6) : Math.max(0, squeeze - dt * .4);   // stuck against trunks: slip between them
+    if (ladder.near(pos, cy) && v > .3) climb = { h: 0, top: 0 }; }
   }
-  if (!jump && !drift) { const T = tramps.under(pos); if (T) startLeap(T); }
-  { const want = (Math.max(ground(pos.x, pos.z) + (jump && jump.up > 0 ? 0 : tramps.rise(pos)), waterAt(pos.x, pos.z)) - pos.y) * Math.min(1, dt * 8); pos.y += jump ? want : Math.max(-9 * dt, want); } const m = Math.min(1, Math.hypot(v, side) / 3); bob += dt * 4.2 * m;
+  if (!jump && !drift && !climb && !hop) { const T = tramps.under(pos); if (T) startLeap(T); }
+  if (!climb && !hop) { const want = (Math.max(ground(pos.x, pos.z) + (jump && jump.up > 0 ? 0 : tramps.rise(pos)), waterAt(pos.x, pos.z)) - pos.y) * Math.min(1, dt * 8); pos.y += jump ? want : Math.max(-9 * dt, want); } const m = Math.min(1, Math.hypot(v, side) / 3); bob += dt * 4.2 * m;
   // walking through a lake nothing changes; out in it and away from floating cards, wade counts how far in you are
-  { const deep = waterAt(pos.x, pos.z) - ground(pos.x, pos.z), w = !jump && !drift && deep > .2 && !cards.nearest(pos, 6.5) ? Math.min(1, (deep - .2) / .5) : 0; wade += (w - wade) * Math.min(1, dt * (w > wade ? 1.6 : 2.4));
+  { const deep = waterAt(pos.x, pos.z) - ground(pos.x, pos.z), w = !jump && !drift && !climb && !hop && deep > .2 && !cards.nearest(pos, 6.5) ? Math.min(1, (deep - .2) / .5) : 0; wade += (w - wade) * Math.min(1, dt * (w > wade ? 1.6 : 2.4));
     // standing still out in the water long enough, you sink; walking on under water until the lake gets shallow, then you come up
     if (!diving) { still = w > .85 && Math.abs(speed + glide) < .4 && Math.abs(side) < .4 ? still + dt : 0; if (still > P.dive && !calm) diving = true; } else if (deep < .55 || jump || drift) { diving = false; still = 0; }
     sink += ((diving ? 1 : 0) - sink) * Math.min(1, dt * P.sinkv * (diving ? 1 : 1.5)); }
@@ -127,8 +137,8 @@ if (DEBUG) {
   for (const k in DEF) { const r = document.createElement('div'), n = document.createElement('span'), show = () => n.textContent = k + ' ' + P[k]; for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.onclick = () => { setParam(k, d); show(); }; r.append(b); } r.append(n); show(); el.append(r); }
   const b = document.createElement('button'); b.textContent = 'copy link'; b.onclick = () => navigator.clipboard.writeText(location.href); el.append(b); setInterval(() => out.textContent = `fps ${fps.toFixed(0)} · px ${ratio.toFixed(2)} · tris ${renderer.info.render.triangles / 1e3 | 0}k`, 500);
 }
-window.__f = { toad, pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = ground(o.x, o.z); } }, get state() { return { sink, diving, wade, air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift }; } };
+window.__f = { toad, pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, ladder, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = ground(o.x, o.z); } }, get state() { return { sink, diving, wade, air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift, climb: climb && climb.h, hop: !!hop }; } };
 addEventListener('resize', resize); resize();
 await Promise.all(['600 40px Assistant', '400 30px Assistant'].map(x => document.fonts.load(x, 'אבג abc')));
-try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } ui.refresh(); ui.ready();
+try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } { const k = ladder.place(cards, cards.keepOff); if (k) cards.keepOff.push(k); } ui.refresh(); ui.ready();
 step(.016); requestAnimationFrame(frame); document.body.classList.add('loaded');
