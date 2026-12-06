@@ -103,9 +103,10 @@ function climbStep(dt, v) {
   if (hop) { const H = hop; H.k += dt / 1.15; const u = Math.min(1, H.k), e = u * u * (3 - 2 * u); pos.x = H.x0 + (H.x1 - H.x0) * e; pos.z = H.z0 + (H.z1 - H.z0) * e; pos.y = H.y0 + (H.y1 - H.y0) * u * u + 3.2 * u * (1 - u); if (u >= 1) { hop = null; kneeV = -3.2; } return; }
   const C = climb, g = ladder.g0, H = ladder.top - g; C.h = Math.max(-.01, Math.min(H, C.h + v * dt * P.climb)); if (C.h <= 0 && v < -.2) { climb = null; return; }
   const f = ladder.stand(g + C.h), k = Math.min(1, dt * 8); pos.x += (f.x - pos.x) * k; pos.z += (f.z - pos.z) * k; pos.y += (g + Math.max(0, C.h) - pos.y) * k;
-  if (C.h >= H - .01 && !C.up) { C.up = 1; C.wait = 1.5; speed = 0; } if (C.up) glide = 0;   // arriving at the top stops you: no sliding on into the jump
-  if (C.h < H - .3) C.up = 0; if (C.wait > 0) C.wait -= dt; if (C.h >= H - .01 && v > .5 && C.wait <= 0 && !ladder.on) { C.top += dt; C.gap = 0; } else if ((C.gap = (C.gap || 0) + dt) > .25 || ladder.on || v < -.2) C.top = 0;   // a push counts on through short gaps between scroll events
-  if (C.top > .8) { const L = ladder.landing(); hop = { k: 0, x0: pos.x, z0: pos.z, y0: pos.y, x1: L.x, z1: L.z, y1: L.y }; climb = null; }
+  if (C.h >= H - .01 && !C.up) { C.up = 1; C.wait = 1.2; C.top = 0; speed = 0; } if (C.h < H - .3) C.up = 0;   // arriving at the top stops you
+  if (C.up && C.wait > 0) { C.wait -= dt; glide = 0; }   // for a moment: the trackpad's leftover glide is swallowed, so you can reach for the tile
+  else if (C.up) { C.top = v < -.2 ? 0 : (C.top + Math.max(0, v) * dt) * Math.exp(-dt * 1.2); }   // then a real push forward (keys, or a forward swipe) adds up to the jump
+  if (C.top > 1.6) { const L = ladder.landing(); hop = { k: 0, x0: pos.x, z0: pos.z, y0: pos.y, x1: L.x, z1: L.z, y1: L.y }; climb = null; }
 }
 function step(dt) {
   t += dt; let v = 0, want = 0, look = 0; tramps.update(dt);
