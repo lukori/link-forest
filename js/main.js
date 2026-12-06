@@ -132,7 +132,7 @@ function step(dt) {
   camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
   toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5);
   { const k = camera.position.y > waterAt(pos.x, pos.z) + .02 ? 0 : sink; world.under = k; under.update(dt, pos, k); }   // once your eyes are above the surface, the water looks like it does from outside
-  ladder.sign(camera, climb ? Math.max(0, Math.min(1, (climb.h - (ladder.top - ladder.g0) + 1.2) / .8)) : 0);
+  ladder.sign(camera, climb ? Math.max(0, Math.min(1, (climb.h - (ladder.top - ladder.g0) + 1.2) / .8)) : 0, dt);
   world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
 }
 let last = performance.now(), slow = 0, fps = 60, fn = 0;
