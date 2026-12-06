@@ -27,7 +27,7 @@ export class Toad {
     const m = new THREE.MeshLambertMaterial({ vertexColors: true }); m.customProgramCacheKey = () => 'frog'; m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(.12,1.,fF);'); };
     this.pose = [false, true].map(leap => { const o = new THREE.Mesh(frog(leap), m); o.castShadow = true; o.visible = !leap; this.g.add(o); return o; }); this.ready = true;
     // now and then (never twice within 5 minutes) the frog that comes is a darker one with a small yellow crown
-    this.m = m; this.dark = m.clone(); this.dark.color.setRGB(.1, .13, .09); this.dark.onBeforeCompile = m.onBeforeCompile; this.dark.customProgramCacheKey = m.customProgramCacheKey; this.clock = 0; this.lastKing = -1e9;
+    this.m = m; this.dark = m.clone(); this.dark.color.setRGB(.42, .85, .3); /* a lively green, a little deeper than the others (v81-82: .1, .13, .09, too dull) */ this.dark.onBeforeCompile = m.onBeforeCompile; this.dark.customProgramCacheKey = m.customProgramCacheKey; this.clock = 0; this.lastKing = -1e9;
     { const P3 = [], C = [], gold = [1, .78, .08], add = pts => { for (const t of hull(pts)) { const k = .9 + .15 * Math.random(); for (const q of t) { P3.push(q.x, q.y, q.z); C.push(gold[0] * k, gold[1] * k, gold[2] * k); } } }, at = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r];
       add([...Array(10)].flatMap((_, i) => [at(i / 10 * 6.283, .11, 0), at(i / 10 * 6.283, .115, .05)]));   // the band
       for (let i = 0; i < 5; i++) { const a = i / 5 * 6.283 + .31; add([at(a - .32, .115, .045), at(a + .32, .115, .045), at(a, .095, .045), at(a, .12, .16)]); }   // five points
