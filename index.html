@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=60">
+<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=61">
 <script>if(location.protocol==='file:')addEventListener('DOMContentLoaded',()=>{document.body.classList.add('loaded');document.getElementById('help').textContent='היער צריך שרת קטן: לחיצה כפולה על הקובץ ״לפתוח את היער״ שבתיקייה.'})</script>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./js/params.js":"./js/params.js?v=60","./js/rock.js":"./js/rock.js?v=60","./js/under.js":"./js/under.js?v=60","./js/toad.js":"./js/toad.js?v=60","./js/tramp.js":"./js/tramp.js?v=60","./js/world.js":"./js/world.js?v=60","./js/cards.js":"./js/cards.js?v=60","./js/ui.js":"./js/ui.js?v=60","./js/store.js":"./js/store.js?v=60","./js/config.js":"./js/config.js?v=60"}}</script>
 <canvas id="c" aria-label="יער ברושים"></canvas><div id="fade"></div>
 <p id="help">חצים ללכת, גרירה להסתכל</p><p id="say" role="status"></p>
 <button id="menu" aria-label="רשימה" aria-controls="list" aria-expanded="true"><i></i><i></i></button>
 <nav id="list"><div id="find"><input id="search" type="search" placeholder="חיפוש" aria-label="חיפוש ברשימה"><div id="modes" role="group" aria-label="לפי מה לחפש"><button data-mode="all" aria-pressed="true">הכול</button><button data-mode="name" aria-pressed="false">שם</button><button data-mode="topic" aria-pressed="false">נושא</button></div><div id="picks"></div></div><p id="none" hidden>לא נמצא</p><ul id="items"></ul></nav>
-<a id="switch" href="https://lukori.github.io/link-sea/" aria-label="לעבור לים" title="לעבור לים"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6q2-2.6 4 0t4 0 4 0 4 0M2 10.5q2-2.6 4 0t4 0 4 0 4 0M2 15q2-2.6 4 0t4 0 4 0 4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
+<a id="switch" href="https://lukori.github.io/link-sea/" aria-label="לעבור לים" title="לעבור לים"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6q2-2.6 4 0t4 0 4 0 4 0M2 10.5q2-2.6 4 0t4 0 4 0 4 0M2 15q2-2.6 4 0t4 0 4 0 4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a><a id="switch2" href="https://lukori.github.io/link-castle/" aria-label="לעבור לממלכה" title="לעבור לממלכה"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2.5h2.6v2h2.1v-2h2.6v2h2.1v-2H16v5l-1.8 1.6v8.4H5.8V9.1L4 7.5Z" fill="currentColor"/></svg></a>
 <button id="add" aria-label="להוסיף כרטיס" title="להוסיף כרטיס"><i></i><i></i></button>
 <div id="form-wrap" class="modal" hidden><form id="form" novalidate aria-label="כרטיס"><button type="button" id="form-x" class="x" aria-label="לסגור">×</button>
 <label>השם שלך<input id="f-name" maxlength="60" autocomplete="name"></label>
