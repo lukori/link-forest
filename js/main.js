@@ -106,14 +106,14 @@ function step(dt) {
   }
   if (!jump && !drift) { const T = tramps.under(pos); if (T) startLeap(T); }
   { const want = (Math.max(ground(pos.x, pos.z) + (jump && jump.up > 0 ? 0 : tramps.rise(pos)), waterAt(pos.x, pos.z)) - pos.y) * Math.min(1, dt * 8); pos.y += jump ? want : Math.max(-9 * dt, want); } const m = Math.min(1, Math.hypot(v, side) / 3); bob += dt * 4.2 * m;
-  // out in a lake you sink to the waterline; beside a card floating there you stand on the water
+  // walking through a lake nothing changes; out in it and away from floating cards, wade counts how far in you are
   { const deep = waterAt(pos.x, pos.z) - ground(pos.x, pos.z), w = !jump && !drift && deep > .2 && !cards.nearest(pos, 6.5) ? Math.min(1, (deep - .2) / .5) : 0; wade += (w - wade) * Math.min(1, dt * (w > wade ? 1.6 : 2.4));
     // standing still out in the water long enough, you sink; walking on under water until the lake gets shallow, then you come up
-    if (!diving) { still = wade > .85 && Math.abs(speed + glide) < .4 && Math.abs(side) < .4 ? still + dt : 0; if (still > P.dive && !calm) diving = true; } else if (deep < .55 || jump || drift) { diving = false; still = 0; }
+    if (!diving) { still = w > .85 && Math.abs(speed + glide) < .4 && Math.abs(side) < .4 ? still + dt : 0; if (still > P.dive && !calm) diving = true; } else if (deep < .55 || jump || drift) { diving = false; still = 0; }
     sink += ((diving ? 1 : 0) - sink) * Math.min(1, dt * (diving ? .8 : 1.5)); }
   // speed lifts you a little off the ground; stopping lets you down (a soft spring without bounce)
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
-  camera.position.set(pos.x, pos.y + P.eye * (1 - .9 * wade) + Math.sin(t * 1.3) * .025 * wade + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
+  camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
   toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5);
   world.under = sink; under.update(dt, pos, sink);
   world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
