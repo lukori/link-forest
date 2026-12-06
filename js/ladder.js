@@ -1,9 +1,10 @@
 // A ladder of old planks nailed up one umbrella pine, somewhere without cards. Walk straight at it and keep going: you climb.
 // At the top a small kingdom tile is nailed to the trunk (it takes you to link-castle); keep going instead and you jump down on the far side.
-// It stands far out, an easter egg for wanderers (T takes you there).
+// It stands just past the boulder, an easter egg for wanderers (T takes you there).
 import * as THREE from 'three';
 import { height, lakeNear } from './world.js';
-const SPOT = [-72, 92], HREF = 'https://lukori.github.io/link-castle/?from=forest';
+const SPOT = [-24, 52],   // just past the boulder (ROCK at -16, 35), seen from the start
+      HREF = 'https://lukori.github.io/link-castle/?from=forest';
 const PTS = [[0, -.3, 0], [.12, 2, .1], [-.15, 4, 0], [.2, 5.6, 0], [.4, 6.9, 0]];          // the pine trunk's centre line (as in world.js)
 const keep = (m, a) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n gl_FragColor.a=mix(${a},1.,fF);`); }; return m; };
 // a weathered plank: grey wood, a little moss on top, rough ends
@@ -25,7 +26,7 @@ export class Ladder {
     a.hidden = false; const z = this.tile.distanceTo(camera.position); a.style.transform = `translate3d(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px,0) translate(-50%,-50%) scale(${(Math.min(1.6, 2.2 / z) * (1 + 1.4 * this.o * this.o * (3 - 2 * this.o))).toFixed(3)})`; a.style.opacity = k.toFixed(2); }
   // pick a pine far out (near SPOT) with no card, lake, boulder or trampoline around, and nail planks on the side facing the middle
   place(cards, keepOff) {
-    const ok = t => { const d = Math.hypot(t.x, t.z); return d > 90 && d < 135 && !lakeNear(t.x, t.z, 1.6) && cards.list.every(c => Math.hypot(c.it.x - t.x, c.it.z - t.z) > 12) && keepOff.every(o => Math.hypot(o.x - t.x, o.z - t.z) > 10); };
+    const ok = t => { const d = Math.hypot(t.x, t.z); return d > 25 && d < 90 && !lakeNear(t.x, t.z, 1.6) && cards.list.every(c => Math.hypot(c.it.x - t.x, c.it.z - t.z) > 12) && keepOff.every(o => Math.hypot(o.x - t.x, o.z - t.z) > 10); };
     const t = this.world.trees.filter(q => q.pine && ok(q)).sort((a, b) => Math.hypot(a.x - SPOT[0], a.z - SPOT[1]) - Math.hypot(b.x - SPOT[0], b.z - SPOT[1]))[0]; if (!t) return null;
     this.t = t; this.world.keep(t.x, t.z); const M = t.m, curve = new THREE.CatmullRomCurve3(PTS.map(a => new THREE.Vector3(...a))), S = [...Array(101)].map((_, i) => curve.getPoint(i / 100));
     const at = y => { let i = 0; while (i < 99 && S[i + 1].y < y) i++; return { c: S[i], u: i / 100 }; };
