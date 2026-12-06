@@ -33,11 +33,11 @@ export class Ladder {
     let best = 0, bd = -2; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).transformDirection(M); const dot = (-t.x * d.x - t.z * d.z) / Math.hypot(t.x, t.z); if (dot > bd) { bd = dot; best = a; } }
     const sl = new THREE.Vector3(Math.cos(best), 0, Math.sin(best)), sw = sl.clone().transformDirection(M); sw.y = 0; sw.normalize(); this.side = sw;
     const G = new THREE.Group(), mat = keep(new THREE.MeshLambertMaterial({ color: new THREE.Color(.55, .5, .42), vertexColors: true }), '.35'), D = new THREE.Object3D(); this.rungs = [];
-    for (let y = .45, i = 0; y < 5.75; y += .5, i++) {
+    for (let y = .45, i = 0; y < 4.75; y += .5, i++) {
       const { c, u } = at(y), r = .27 + (.1 - .27) * u, lp = c.clone().addScaledVector(sl, r + .06), wp = lp.applyMatrix4(M), w = .5 + .1 * Math.sin(i * 2.7);
       const m = new THREE.Mesh(plankG(w), mat); m.position.copy(wp); m.rotation.set(Math.sin(i * 1.9) * .05, Math.atan2(sw.x, sw.z), Math.sin(i * 3.1) * .1); m.castShadow = true; G.add(m); this.rungs.push(wp.clone());
     }
-    this.scene.add(G); this.g0 = height(t.x, t.z); this.top = this.rungs[this.rungs.length - 1].y; { const R = this.rungs, a = R[R.length - 1], b = R[R.length - 2]; this.tile = a.clone().multiplyScalar(2).sub(b); }   // where one more plank would be, just above the last one (until v74 it was up in the crown)   // up in the crown, just past the trunk, a little above your eyes at the top   // on the bark, at your eyes when you stand on the top plank return { x: t.x, z: t.z, keep: 9 };
+    this.scene.add(G); this.g0 = height(t.x, t.z); this.top = this.rungs[this.rungs.length - 1].y; { const c = curve.getPoint(1).applyMatrix4(M); this.tile = new THREE.Vector3(c.x - sw.x * 1.1, this.top + 1.65 + .75, c.z - sw.z * 1.1); }   // up in the crown, just past the trunk, a little above your eyes at the top   // on the bark, at your eyes when you stand on the top plank return { x: t.x, z: t.z, keep: 9 };
   }
   // where your feet are when you stand on the ladder at height y (world)
   stand(y) { const R = this.rungs; let i = 0; while (i < R.length - 2 && R[i + 1].y < y) i++; const a = R[i], b = R[i + 1], k = Math.max(0, Math.min(1, (y - a.y) / (b.y - a.y))); return { x: a.x + (b.x - a.x) * k + this.side.x * .6, z: a.z + (b.z - a.z) * k + this.side.z * .6 }; }

@@ -104,7 +104,7 @@ function climbStep(dt, v) {
   const C = climb, g = ladder.g0, H = ladder.top - g; C.h = Math.max(-.01, Math.min(H, C.h + v * dt * P.climb)); if (C.h <= 0 && v < -.2) { climb = null; return; }
   const f = ladder.stand(g + C.h), k = Math.min(1, dt * 8); pos.x += (f.x - pos.x) * k; pos.z += (f.z - pos.z) * k; pos.y += (g + Math.max(0, C.h) - pos.y) * k;
   if (C.h >= H - .01 && !C.up) { C.up = 1; C.wait = 1.2; C.top = 0; speed = 0; } if (C.h < H - .3) C.up = 0;   // arriving at the top stops you
-  if (C.up && C.wait > 0) { C.wait -= dt; glide = 0; const T = ladder.tile, e = pos.y + P.eye; cp += (Math.atan2(T.y - e, Math.hypot(T.x - pos.x, T.z - pos.z)) * .8 - cp) * Math.min(1, dt * 4); }   // at the top, glance down at the kingdom tile (one plank above the last)   // for a moment: the trackpad's leftover glide is swallowed, so you can reach for the tile
+  if (C.up && C.wait > 0) { C.wait -= dt; glide = 0; }   // for a moment: the trackpad's leftover glide is swallowed, so you can reach for the tile
   else if (C.up) { C.top = v < -.2 ? 0 : (C.top + Math.max(0, v) * dt) * Math.exp(-dt * 1.2); }   // then a real push forward (keys, or a forward swipe) adds up to the jump
   if (C.top > 1.6) { const L = ladder.landing(); hop = { k: 0, x0: pos.x, z0: pos.z, y0: pos.y, x1: L.x, z1: L.z, y1: L.y }; climb = null; }
 }
