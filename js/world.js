@@ -80,14 +80,14 @@ const giveWay = 'transformed.xz*=mix(.04,1.,max(step(length(instanceMatrix[3].xz
 function barkMat() {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = s => {
-    s.uniforms.uKeep = U.keep; s.vertexShader = 'attribute vec2 au; uniform vec2 uKeep; varying vec3 vB; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vB=vec3(au,position.y); vS=instanceMatrix[3].x*3.1+instanceMatrix[3].z; ${giveWay}`);
-    s.fragmentShader = 'varying vec3 vB; varying float vS;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', `vec2 q=normalize(vB.xy); float y=vB.z, fade=1.-smoothstep(16.,42.,vFogDepth);
+    s.uniforms.uKeep = U.keep; s.vertexShader = 'attribute vec2 au; uniform vec2 uKeep; varying vec3 vB; varying float vS, vK;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vB=vec3(au,position.y); vS=instanceMatrix[3].x*3.1+instanceMatrix[3].z; vK=step(length(instanceMatrix[3].xz-uKeep),.05); ${giveWay}`);
+    s.fragmentShader = 'varying vec3 vB; varying float vS, vK;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', `vec2 q=normalize(vB.xy); float y=vB.z, fade=1.-smoothstep(16.,42.,vFogDepth);
       vec2 w=vec2(vn(vec2(y*1.6,vS))-.5,vn(vec2(y*1.3,vS+9.))-.5)*.5; float g1=vn((q+w)*4.5+vec2(y*.22,vS)), g2=vn((q+w*.6)*12.+vec2(y*.7,-vS));
       float groove=smoothstep(.30,.48,g1), line=smoothstep(.28,.45,g2);
       float sh=mix(.8,(.42+.58*groove)*(.62+.38*line),fade)*(.8+.4*vn(vec2(y*.6,vS)));
-      diffuseColor.rgb=mix(vec3(.20,.085,.036),vec3(.25,.135,.07),g1)*sh*1.25;`)
-      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(.4,1.,fF);');
+      diffuseColor.rgb=mix(mix(vec3(.20,.085,.036),vec3(.25,.135,.07),g1),mix(vec3(.62,.30,.38),vec3(.78,.44,.52),g1),vK)*sh*1.25;`)   // the ladder tree's bark is pink
+      .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(mix(.4,.2,vK),1.,fF);');
   };
   return m;
 }
@@ -95,16 +95,16 @@ function cypressMat() {
   const m = new THREE.MeshLambertMaterial();
   m.onBeforeCompile = s => {
     s.uniforms.uT = U.time; s.uniforms.uW = U.wind; s.uniforms.uF = { value: foliage }; s.uniforms.uKeep = U.keep;
-    s.vertexShader = 'uniform float uT,uW; uniform vec2 uKeep; varying vec3 vL; varying float vS;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vL=position; vS=instanceMatrix[3].x*3.1+instanceMatrix[3].z; ${giveWay}
+    s.vertexShader = 'uniform float uT,uW; uniform vec2 uKeep; varying vec3 vL; varying float vS, vK;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vL=position; vS=instanceMatrix[3].x*3.1+instanceMatrix[3].z; vK=step(length(instanceMatrix[3].xz-uKeep),.05); ${giveWay}
       float k=position.y*position.y*.0016; transformed.x+=sin(uT*.7+vS*.09)*k*uW; transformed.z+=cos(uT*.55+vS*.07)*k*.6*uW;`);
-    s.fragmentShader = 'uniform sampler2D uF; varying vec3 vL; varying float vS;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = 'uniform sampler2D uF; varying vec3 vL; varying float vS, vK;\n' + GLSL + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float an=atan(vL.z,vL.x); vec2 fu=vec2(an*.9549,vL.y*.62); float n=vn(vec2(an*7.+vS,vL.y*2.1));
       float fo=textureGrad(uF,fu+vS*.1,vec2(dFdx(vL.x)+dFdx(vL.z),dFdx(fu.y)),vec2(dFdy(vL.x)+dFdy(vL.z),dFdy(fu.y))).r;
       diffuseColor.rgb*=(.3+n*.8)*(.02+fo*2.7)*mix(.5,1.1,smoothstep(0.,5.,vL.y));
       if(vFogDepth<26.){ vec2 dq=vec2(an*12.,vL.y*19.)+vS; vec2 di=floor(dq); float dh=hash2(di), dk=hash2(di+7.3); dot1=step(.86,dh)*smoothstep(.3,.16,length(fract(dq)-.5-(vec2(dk,hash2(di+3.1))-.5)*.4))*(1.-smoothstep(8.,26.,vFogDepth))*step(.4,vL.y);
       vec3 dc=dk<.42?vec3(.20,.42,.10):dk<.68?vec3(.10,.38,.34):dk<.86?vec3(.50,.50,.12):dk<.95?vec3(.55,.24,.28):vec3(.62,.60,.50); diffuseColor.rgb=mix(diffuseColor.rgb,dc*.7,dot1*.85); }`)
-      .replace('void main() {', 'float dot1=0.;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(1.,.3,dot1*(1.-fF));');
+      .replace('void main() {', 'float dot1=0.;\nvoid main() {').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n gl_FragColor.a=mix(mix(1.,.3,dot1*(1.-fF)),mix(.2,1.,fF),vK);');   // the ladder tree keeps its own colour (the grade would turn it green)
   };
   return m;
 }
