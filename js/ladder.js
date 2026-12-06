@@ -1,9 +1,9 @@
 // A ladder of old planks nailed up one umbrella pine, somewhere without cards. Walk straight at it and keep going: you climb.
 // At the top a small kingdom tile is nailed to the trunk (it takes you to link-castle); keep going instead and you jump down on the far side.
-// It stands just past the boulder, an easter egg for wanderers (T takes you there).
+// It stands beside the boulder, on its left, an easter egg for wanderers (T takes you there).
 import * as THREE from 'three';
 import { height, lakeNear } from './world.js';
-const SPOT = [-24, 52],   // just past the boulder (ROCK at -16, 35), seen from the start
+const SPOT = [-5, 37],   // beside the boulder (ROCK at -16, 35), on its left as you look at it from the start
       HREF = 'https://lukori.github.io/link-castle/?from=forest';
 const PTS = [[0, -.3, 0], [.12, 2, .1], [-.15, 4, 0], [.2, 5.6, 0], [.4, 6.9, 0]];          // the pine trunk's centre line (as in world.js)
 const keep = (m, a) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n gl_FragColor.a=mix(${a},1.,fF);`); }; return m; };
