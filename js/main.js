@@ -48,15 +48,17 @@ addEventListener('keydown', e => {
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || ui.modal() || e.metaKey || e.ctrlKey) return;
   if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
   if (!e.repeat && e.code === 'KeyF') frog();
+  if (!e.repeat && e.code === 'KeyT' && ladder.t) { const L = ladder, f = L.stand(L.g0); travel(f.x + L.side.x * 1.6, f.z + L.side.z * 1.6, Math.atan2(L.side.x, L.side.z), .12); }   // T: straight to the foot of the ladder
   if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
 });
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
 // the forest carries you to a card; any key or drag lets go
 function goTo(c) {
-  document.body.classList.add('go'); climb = hop = null; if (jump) { delete jump.t.hold; jump = null; world.clearAir = 1; } const S = cards.stand(c), a = c.it.rot || 0, x = c.it.x + Math.sin(a) * S.d, z = c.it.z + Math.cos(a) * S.d, d = Math.hypot(x - pos.x, z - pos.z);
+  const S = cards.stand(c), a = c.it.rot || 0; travel(c.it.x + Math.sin(a) * S.d, c.it.z + Math.cos(a) * S.d, a, S.p); }
+function travel(x, z, a, pe) { document.body.classList.add('go'); climb = hop = null; if (jump) { delete jump.t.hold; jump = null; world.clearAir = 1; } const d = Math.hypot(x - pos.x, z - pos.z);
   const off = []; if (d > 1) { const ux = (x - pos.x) / d, uz = (z - pos.z) / d; for (const o of [{ x: ROCK.x, z: ROCK.z, r: ROCK.r + 1.5, w: 10, e: 6 }, ...cards.list.map(q => ({ x: q.it.x, z: q.it.z, r: 1.7, w: 2.2, e: 2 }))]) {
     const s = (o.x - pos.x) * ux + (o.z - pos.z) * uz, l = (o.x - pos.x) * -uz + (o.z - pos.z) * ux, far = p => Math.hypot(p.x - o.x, p.z - o.z) > o.r - 1; if (s > 0 && s < d && Math.abs(l) < o.r && far(pos) && far({ x, z })) { const a = (o.r - Math.abs(l)) * (l > 0 ? -1 : 1); off.push({ x: -uz * a, z: ux * a, s: s / d, k: o.w, w: Math.min(.3, o.e / d) }); } } }   // around the boulder and other cards, not through them
-  drift = { off, pe: S.p, x0: pos.x, z0: pos.z, x, z, y0: cy, p0: cp, go: d > 4 ? Math.atan2(pos.x - x, pos.z - z) : cy, end: a, d, k: 0, T: calm ? .01 : Math.min(P.travel, .9 + d * .028) }; speed = side = glide = glideX = 0;
+  drift = { off, pe, x0: pos.x, z0: pos.z, x, z, y0: cy, p0: cp, go: d > 4 ? Math.atan2(pos.x - x, pos.z - z) : cy, end: a, d, k: 0, T: calm ? .01 : Math.min(P.travel, .9 + d * .028) }; speed = side = glide = glideX = 0;
 }
 // ---------- pointer ----------
 const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(), ptr = new Map();
@@ -126,6 +128,7 @@ function step(dt) {
   camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
   toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5);
   { const k = camera.position.y > waterAt(pos.x, pos.z) + .02 ? 0 : sink; world.under = k; under.update(dt, pos, k); }   // once your eyes are above the surface, the water looks like it does from outside
+  ladder.sign(camera, climb ? Math.max(0, Math.min(1, (climb.h - (ladder.top - ladder.g0) + 1.2) / .8)) : 0);
   world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
 }
 let last = performance.now(), slow = 0, fps = 60, fn = 0;

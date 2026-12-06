@@ -1,7 +1,9 @@
 // A ladder of old planks nailed up one umbrella pine, somewhere without cards. Walk straight at it and keep going: you climb.
-// At the top, keep going and you jump down on the far side of the tree.
+// At the top a small kingdom tile is nailed to the trunk (it takes you to link-castle); keep going instead and you jump down on the far side.
+// It stands far out, an easter egg for wanderers (T takes you there).
 import * as THREE from 'three';
 import { height, lakeNear } from './world.js';
+const SPOT = [-72, 92], HREF = 'https://lukori.github.io/link-castle/?from=forest';
 const PTS = [[0, -.3, 0], [.12, 2, .1], [-.15, 4, 0], [.2, 5.6, 0]];          // the pine trunk's centre line (as in world.js)
 const keep = (m, a) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n gl_FragColor.a=mix(${a},1.,fF);`); }; return m; };
 // a weathered plank: grey wood, a little moss on top, rough ends
@@ -12,11 +14,16 @@ function plankG(w) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
 }
 export class Ladder {
-  constructor(scene, world) { this.scene = scene; this.world = world; this.t = null; }
-  // pick a pine near the middle with no card, lake, boulder or trampoline around, and nail planks on the side facing the middle
+  constructor(scene, world) { this.scene = scene; this.world = world; this.t = null;
+    const a = this.el = document.createElement('a'); a.className = 'kingdom'; a.href = HREF; a.setAttribute('aria-label', 'לממלכה'); a.title = 'לממלכה'; a.hidden = true;
+    a.innerHTML = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 2.5h2.6v2h2.1v-2h2.6v2h2.1v-2H16v5l-1.8 1.6v8.4H5.8V9.1L4 7.5Z" fill="currentColor"/></svg>'; a.addEventListener('pointerdown', e => e.stopPropagation()); document.body.append(a); this.v = new THREE.Vector3(); }
+  // the tile on the trunk, at eye height when you stand at the top; it shows as you near the top
+  sign(camera, k) { const a = this.el; if (!this.t || k < .02) { a.hidden = true; return; } const v = this.v.copy(this.tile).project(camera); if (v.z > 1) { a.hidden = true; return; }
+    a.hidden = false; const z = this.tile.distanceTo(camera.position); a.style.transform = `translate3d(${((v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - v.y) / 2 * innerHeight).toFixed(1)}px,0) translate(-50%,-50%) scale(${Math.min(1.6, 1.1 / z).toFixed(3)})`; a.style.opacity = k.toFixed(2); }
+  // pick a pine far out (near SPOT) with no card, lake, boulder or trampoline around, and nail planks on the side facing the middle
   place(cards, keepOff) {
-    const ok = t => { const d = Math.hypot(t.x, t.z); return d > 10 && d < 70 && !lakeNear(t.x, t.z, 1.6) && cards.list.every(c => Math.hypot(c.it.x - t.x, c.it.z - t.z) > 12) && keepOff.every(o => Math.hypot(o.x - t.x, o.z - t.z) > 10); };
-    const t = this.world.trees.filter(q => q.pine && ok(q)).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z))[0]; if (!t) return null;
+    const ok = t => { const d = Math.hypot(t.x, t.z); return d > 90 && d < 135 && !lakeNear(t.x, t.z, 1.6) && cards.list.every(c => Math.hypot(c.it.x - t.x, c.it.z - t.z) > 12) && keepOff.every(o => Math.hypot(o.x - t.x, o.z - t.z) > 10); };
+    const t = this.world.trees.filter(q => q.pine && ok(q)).sort((a, b) => Math.hypot(a.x - SPOT[0], a.z - SPOT[1]) - Math.hypot(b.x - SPOT[0], b.z - SPOT[1]))[0]; if (!t) return null;
     this.t = t; this.world.keep(t.x, t.z); const M = t.m, curve = new THREE.CatmullRomCurve3(PTS.map(a => new THREE.Vector3(...a))), S = [...Array(101)].map((_, i) => curve.getPoint(i / 100));
     const at = y => { let i = 0; while (i < 99 && S[i + 1].y < y) i++; return { c: S[i], u: i / 100 }; };
     let best = 0, bd = -2; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).transformDirection(M); const dot = (-t.x * d.x - t.z * d.z) / Math.hypot(t.x, t.z); if (dot > bd) { bd = dot; best = a; } }
@@ -26,7 +33,7 @@ export class Ladder {
       const { c, u } = at(y), r = .27 + (.15 - .27) * u, lp = c.clone().addScaledVector(sl, r + .06), wp = lp.applyMatrix4(M), w = .5 + .1 * Math.sin(i * 2.7);
       const m = new THREE.Mesh(plankG(w), mat); m.position.copy(wp); m.rotation.set(Math.sin(i * 1.9) * .05, Math.atan2(sw.x, sw.z), Math.sin(i * 3.1) * .1); m.castShadow = true; G.add(m); this.rungs.push(wp.clone());
     }
-    this.scene.add(G); this.g0 = height(t.x, t.z); this.top = this.rungs[this.rungs.length - 1].y; return { x: t.x, z: t.z, keep: 9 };
+    this.scene.add(G); this.g0 = height(t.x, t.z); this.top = this.rungs[this.rungs.length - 1].y; { let b = null; for (let y = 4.4; y < 6; y += .02) { const { c, u } = at(y), w = c.clone().addScaledVector(sl, .27 + (.15 - .27) * u + .02).applyMatrix4(M); if (!b || Math.abs(w.y - this.top - 1.5) < Math.abs(b.y - this.top - 1.5)) b = w; } this.tile = b; this.top = Math.min(this.top, b.y - 1.55); }   // on a short pine you stop a plank or two lower, so the tile is still at your eyes   // on the bark, at your eyes when you stand on the top plank return { x: t.x, z: t.z, keep: 9 };
   }
   // where your feet are when you stand on the ladder at height y (world)
   stand(y) { const R = this.rungs; let i = 0; while (i < R.length - 2 && R[i + 1].y < y) i++; const a = R[i], b = R[i + 1], k = Math.max(0, Math.min(1, (y - a.y) / (b.y - a.y))); return { x: a.x + (b.x - a.x) * k + this.side.x * .6, z: a.z + (b.z - a.z) * k + this.side.z * .6 }; }
