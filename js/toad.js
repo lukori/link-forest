@@ -37,8 +37,8 @@ export class Toad {
   free(x, z) { return Math.hypot(x, z) < 140 && !lakeNear(x, z, 1.02) && this.world.trees.every(t => !t.ok || Math.abs(t.x - x) > 1 || Math.abs(t.z - z) > 1 || Math.hypot(t.x - x, t.z - z) > t.r * .6 + .12) && this.world.solids.every(t => Math.hypot(t.x - x, t.z - z) > t.r + .2); }
   // from just outside the view, across it
   start(p, yaw, half, near = 4, edge = .12) { for (let i = 0; i < 24; i++) { const s = Math.random() < .5 ? 1 : -1, a = yaw + s * (half + edge), d = near + Math.random() * 2.5, x = p.x - Math.sin(a) * d, z = p.z - Math.cos(a) * d; if (!this.free(x, z) || Math.abs(ground(x, z) - ground(p.x, p.z)) > 2) continue; Object.assign(this, { on: true, x, z, h: 0, dir: yaw - s * 1.45 + (Math.random() - .5) * .3, n: 0, eager: 0, wait: .3, k: -1, base: 0 }); this.base = this.dir; this.g.visible = true; this.dress(); return true; } return false; }
-  // the crowned one: by chance (about one frog in three), and never within 5 minutes of the last
-  dress(force) { const king = force || this.clock - this.lastKing >= 300 && Math.random() < .35; if (king) this.lastKing = this.clock; this.king = king; this.crown.visible = king; for (const o of this.pose) o.material = king ? this.dark : this.m; }
+  // the crowned one: every 3rd or 4th frog (until v83: one in three by chance, never within 5 minutes)
+  dress(force) { if (this.gap === undefined) this.gap = 2 + Math.floor(Math.random() * 2); const king = force || this.gap <= 0; this.gap = king ? 2 + Math.floor(Math.random() * 2) : this.gap - 1; if (king) this.lastKing = this.clock; this.king = king; this.crown.visible = king; for (const o of this.pose) o.material = king ? this.dark : this.m; }
   // called by the F key: one comes in right away
   call(p, yaw, half, low) { const d = Math.max(3.2, Math.min(9, 1.65 / Math.tan(Math.max(.12, low)) * 1.3)); for (const k of [1, 1, 1.4, .7, .45]) if (this.start(p, yaw, half, d * k, .03)) { this.wait = .05; this.eager = 4; return true; } return false; }
   update(dt, p, yaw, half, still) {
