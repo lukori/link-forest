@@ -27,7 +27,7 @@ export class Ladder {
   // pick a pine far out (near SPOT) with no card, lake, boulder or trampoline around, and nail planks on the side facing the middle
   place(cards, keepOff) {
     const ok = t => { const d = Math.hypot(t.x, t.z); return d > 25 && d < 90 && !lakeNear(t.x, t.z, 1.6) && cards.list.every(c => Math.hypot(c.it.x - t.x, c.it.z - t.z) > 12) && keepOff.every(o => Math.hypot(o.x - t.x, o.z - t.z) > 10); };
-    const t = this.world.trees.filter(q => q.pine && ok(q)).sort((a, b) => Math.hypot(a.x - SPOT[0], a.z - SPOT[1]) - Math.hypot(b.x - SPOT[0], b.z - SPOT[1]))[0]; if (!t) return null;
+    const t = this.world.trees.filter(q => q.pine && q.ok && ok(q)).sort((a, b) => Math.hypot(a.x - SPOT[0], a.z - SPOT[1]) - Math.hypot(b.x - SPOT[0], b.z - SPOT[1]))[0]; if (!t) return null;
     this.t = t; this.world.keep(t.x, t.z); t.col.setRGB(.15, .012, .035); /* a burgundy crown; the bark turns pink in world.js */ const M = t.m, curve = new THREE.CatmullRomCurve3(PTS.map(a => new THREE.Vector3(...a))), S = [...Array(101)].map((_, i) => curve.getPoint(i / 100));
     const at = y => { let i = 0; while (i < 99 && S[i + 1].y < y) i++; return { c: S[i], u: i / 100 }; };
     let best = 0, bd = -2; for (let k = 0; k < 24; k++) { const a = k / 24 * 6.283, d = new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).transformDirection(M); const dot = (-t.x * d.x - t.z * d.z) / Math.hypot(t.x, t.z); if (dot > bd) { bd = dot; best = a; } }
