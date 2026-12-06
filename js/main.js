@@ -8,6 +8,7 @@ import { ROCK, rockAt, ground, rocks } from './rock.js';
 import { Under } from './under.js';
 import { Ladder } from './ladder.js';
 import { Toad } from './toad.js';
+import { Bigfoot } from './bigfoot.js';
 import { Tramps } from './tramp.js';
 import { Cards } from './cards.js';
 import { store } from './store.js';
@@ -16,7 +17,7 @@ import { UI } from './ui.js';
 const $ = id => document.getElementById(id), fail = m => { $('help').textContent = m; document.body.classList.add('loaded'); };
 addEventListener('error', e => { if (!window.__f) fail('משהו נתקע בטעינה: ' + e.message); });
 const canvas = $('c'); if (!document.createElement('canvas').getContext('webgl2')) fail('הדפדפן הזה לא מציג תלת־ממד');
-const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' }); renderer.localClippingEnabled = true;   // the bigfoot is cut at the edge of his tree
 let ratio = Math.min(devicePixelRatio || 1, 1.25); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(52, 1, .1, 900);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 }));
@@ -31,7 +32,7 @@ const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value
       float gr=clamp((c0.g-c0.b)/max(L,.002)*1.3,0.,1.); vec3 c=mix(blue,leaf,clamp((.22+gr*.78)*green,0.,1.2));
       c=mix(vec3(l),c,tone); c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.+.3*life)); s.a=mix(1.,s.a,min(1.,life+step(s.a,.02))); gl_FragColor=vec4(mix(srgb(c0),c,clamp(s.a,0.,1.)),1.); }` });
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(grade);
-const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); rocks(scene, world); cards.keepOff = [...tramps.list, { x: ROCK.x, z: ROCK.z, keep: 14 }]; const toad = new Toad(scene, world), under = new Under(scene), ladder = new Ladder(scene, world);
+const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); rocks(scene, world); cards.keepOff = [...tramps.list, { x: ROCK.x, z: ROCK.z, keep: 14 }]; const toad = new Toad(scene, world), under = new Under(scene), ladder = new Ladder(scene, world), bigfoot = new Bigfoot(scene, world);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 68 : 52; const o = w >= 700 && !document.body.classList.contains('closed') ? 116 : 0; camera.setViewOffset(w, h, o, 0, w, h); world.flies.material.uniforms.uPx.value = ratio * h / 900; }
 
 // ---------- state ----------
@@ -51,6 +52,7 @@ addEventListener('keydown', e => {
   if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
   if (!e.repeat && e.code === 'KeyF') frog();
   if (!e.repeat && e.code === 'KeyT') toLadder();
+  if (!e.repeat && e.code === 'KeyB') bigfoot.peek(camera);   // B: the bigfoot leans out from behind a cypress ahead
   if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
 });
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
@@ -133,7 +135,7 @@ function step(dt) {
   // speed lifts you a little off the ground; stopping lets you down (a soft spring without bounce)
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
   camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
-  toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5);
+  toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5); bigfoot.update(dt, camera);
   { const k = camera.position.y > waterAt(pos.x, pos.z) + .02 ? 0 : sink; world.under = k; under.update(dt, pos, k); }   // once your eyes are above the surface, the water looks like it does from outside
   ladder.sign(camera, climb ? Math.max(0, Math.min(1, (climb.h - (ladder.top - ladder.g0) + 1.2) / .8)) : 0, dt);
   world.update(dt, pos, camera); cards.update(dt, pos); grade.uniforms.t.value = t; grade.uniforms.g.value = P.grain; grade.uniforms.tone.value = P.tone; grade.uniforms.green.value = P.green; grade.uniforms.life.value = P.life;
@@ -147,7 +149,7 @@ if (DEBUG) {
   for (const k in DEF) { const r = document.createElement('div'), n = document.createElement('span'), show = () => n.textContent = k + ' ' + P[k]; for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.onclick = () => { setParam(k, d); show(); }; r.append(b); } r.append(n); show(); el.append(r); }
   const b = document.createElement('button'); b.textContent = 'copy link'; b.onclick = () => navigator.clipboard.writeText(location.href); el.append(b); setInterval(() => out.textContent = `fps ${fps.toFixed(0)} · px ${ratio.toFixed(2)} · tris ${renderer.info.render.triangles / 1e3 | 0}k`, 500);
 }
-window.__f = { toad, pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, ladder, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = ground(o.x, o.z); } }, get state() { return { sink, diving, wade, air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift, climb: climb && climb.h, hop: !!hop }; } };
+window.__f = { toad, bigfoot, camera, pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, ladder, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = ground(o.x, o.z); } }, get state() { return { sink, diving, wade, air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift, climb: climb && climb.h, hop: !!hop }; } };
 addEventListener('resize', resize); resize();
 await Promise.all(['600 40px Assistant', '400 30px Assistant'].map(x => document.fonts.load(x, 'אבג abc')));
 try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } { const k = ladder.place(cards, cards.keepOff); if (k) cards.keepOff.push(k); } ui.refresh(); ui.ready();
