@@ -41,7 +41,7 @@ const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a)
 const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
 const wide = () => Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect * (1 - 2 * (camera.view ? camera.view.offsetX : 0) / innerWidth));   // half the visible width, without the list
 const frog = () => toad.call(pos, cy, wide(), camera.fov * Math.PI / 360 - cp);   // F, or a double tap on empty ground, calls a frog
-let lastTap = null, tw = null, tw2 = 0;
+let lastF = -1e9, lastTap = null, tw = null, tw2 = 0;
 // T, or a double tap with two fingers on a phone: straight to the foot of the ladder tree
 const toLadder = () => { if (!ladder.t) return; const L = ladder, f = L.stand(L.g0); travel(f.x + L.side.x * 1.6, f.z + L.side.z * 1.6, Math.atan2(L.side.x, L.side.z), .12); };
 const begin = () => { document.body.classList.add('go'); drift = null; };
@@ -49,7 +49,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape') { ui.closeAll(); return; }
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName) || ui.modal() || e.metaKey || e.ctrlKey) return;
   if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
-  if (!e.repeat && e.code === 'KeyF') frog();
+  if (!e.repeat && e.code === 'KeyF') { const n = performance.now(); if (n - lastF < 450 && toad.on) toad.dress(true); else frog(); lastF = n; }   // F F quickly: the frog that comes is the crowned one
   if (!e.repeat && e.code === 'KeyT') toLadder();
   if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
 });
