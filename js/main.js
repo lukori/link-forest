@@ -8,6 +8,7 @@ import { ROCK, rockAt, ground, rocks } from './rock.js';
 import { Under } from './under.js';
 import { Ladder } from './ladder.js';
 import { Toad } from './toad.js';
+import { Shroom } from './shroom.js';
 import { Tramps } from './tramp.js';
 import { Cards } from './cards.js';
 import { store } from './store.js';
@@ -31,11 +32,11 @@ const grade = new ShaderPass({ uniforms: { tDiffuse: { value: null }, t: { value
       float gr=clamp((c0.g-c0.b)/max(L,.002)*1.3,0.,1.); vec3 c=mix(blue,leaf,clamp((.22+gr*.78)*green,0.,1.2));
       c=mix(vec3(l),c,tone); c=max(vec3(0.),mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.+.3*life)); s.a=mix(1.,s.a,min(1.,life+step(s.a,.02))); gl_FragColor=vec4(mix(srgb(c0),c,clamp(s.a,0.,1.)),1.); }` });
 composer.addPass(new RenderPass(scene, camera)); composer.addPass(grade);
-const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); rocks(scene, world); cards.keepOff = [...tramps.list, { x: ROCK.x, z: ROCK.z, keep: 14 }]; const toad = new Toad(scene, world), under = new Under(scene), ladder = new Ladder(scene, world);
+const world = buildWorld(scene), cards = new Cards(scene, world), tramps = new Tramps(scene, world); rocks(scene, world); cards.keepOff = [...tramps.list, { x: ROCK.x, z: ROCK.z, keep: 14 }]; const toad = new Toad(scene, world), under = new Under(scene), ladder = new Ladder(scene, world), shroom = new Shroom(scene, world);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(w, h, false); composer.setPixelRatio(ratio); composer.setSize(w, h); camera.aspect = w / h; camera.fov = w < h ? 68 : 52; const o = w >= 700 && !document.body.classList.contains('closed') ? 116 : 0; camera.setViewOffset(w, h, o, 0, w, h); world.flies.material.uniforms.uPx.value = ratio * h / 900; }
 
 // ---------- state ----------
-const pos = new THREE.Vector3(0, height(0, 3), 3); let wade = 0, sink = 0, still = 0, diving = false, cy = 0, cp = .06, speed = 0, side = 0, glide = 0, glideX = 0, turn = 0, squeeze = 0, bob = 0, air = 0, airV = 0, sprint = 0, jump = null, climb = null, hop = null, knee = 0, kneeV = 0, drift = null, t = 0;
+const pos = new THREE.Vector3(0, height(0, 3), 3); let wade = 0, sink = 0, still = 0, diving = false, cy = 0, cp = .06, speed = 0, side = 0, glide = 0, glideX = 0, turn = 0, squeeze = 0, bob = 0, air = 0, airV = 0, sprint = 0, jump = null, climb = null, hop = null, knee = 0, kneeV = 0, drift = null, t = 0, tall = null;   // tall: seconds since you stepped on the mushroom
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const keys = new Set(), joy = { x: 0, y: 0 }, wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const K = { KeyW: 'f', ArrowUp: 'f', KeyS: 'b', ArrowDown: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr', ShiftLeft: 'run', ShiftRight: 'run' };
@@ -51,6 +52,7 @@ addEventListener('keydown', e => {
   if (K[e.code]) { keys.add(K[e.code]); e.preventDefault(); begin(); }
   if (!e.repeat && e.code === 'KeyF') { const n = performance.now(); if (n - lastF < 450 && toad.on) toad.dress(true); else frog(); lastF = n; }   // F F quickly: the frog that comes is the crowned one
   if (!e.repeat && e.code === 'KeyT') toLadder();
+  if (!e.repeat && e.code === 'KeyM') shroom.call(pos, cy, cards);   // M: the mushroom, in front of you
   if (!e.repeat && e.code === 'Enter' && e.target.tagName !== 'BUTTON') { const c = cards.nearest(pos, 5.5); if (c) ui.openItem(c.it); }
 });
 addEventListener('keyup', e => keys.delete(K[e.code])); addEventListener('blur', () => keys.clear());
@@ -132,7 +134,9 @@ function step(dt) {
     sink += ((diving ? 1 : 0) - sink) * Math.min(1, dt * P.sinkv * (diving ? 1 : 1.5)); }
   // speed lifts you a little off the ground; stopping lets you down (a soft spring without bounce)
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
-  camera.position.set(pos.x, pos.y + P.eye + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
+  // the mushroom: step on it and you grow nearly to the treetops, stay up there a few seconds, then shrink back
+  if (shroom.update(dt, pos, !jump && !drift && !climb && !hop)) tall = 0; let G = 0; if (tall !== null) { tall += dt; const UP = 1.1, DOWN = 1.6, e = q => q * q * (3 - 2 * q); G = tall < UP ? e(tall / UP) : tall < UP + P.growtime ? 1 : tall < UP + P.growtime + DOWN ? 1 - e((tall - UP - P.growtime) / DOWN) : (tall = null, 0); }
+  camera.position.set(pos.x, pos.y + P.eye + G * P.grow + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp - G * .1 + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
   toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5);
   { const k = camera.position.y > waterAt(pos.x, pos.z) + .02 ? 0 : sink; world.under = k; under.update(dt, pos, k); }   // once your eyes are above the surface, the water looks like it does from outside
   ladder.sign(camera, climb ? Math.max(0, Math.min(1, (climb.h - (ladder.top - ladder.g0) + 1.2) / .8)) : 0, dt);
@@ -147,8 +151,8 @@ if (DEBUG) {
   for (const k in DEF) { const r = document.createElement('div'), n = document.createElement('span'), show = () => n.textContent = k + ' ' + P[k]; for (const d of [-1, 1]) { const b = document.createElement('button'); b.textContent = d < 0 ? '−' : '+'; b.onclick = () => { setParam(k, d); show(); }; r.append(b); } r.append(n); show(); el.append(r); }
   const b = document.createElement('button'); b.textContent = 'copy link'; b.onclick = () => navigator.clipboard.writeText(location.href); el.append(b); setInterval(() => out.textContent = `fps ${fps.toFixed(0)} · px ${ratio.toFixed(2)} · tris ${renderer.info.render.triangles / 1e3 | 0}k`, 500);
 }
-window.__f = { toad, pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, ladder, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = ground(o.x, o.z); } }, get state() { return { sink, diving, wade, air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift, climb: climb && climb.h, hop: !!hop }; } };
+window.__f = { toad, pos, cards, step, ui, goTo, tramps, get jump() { return jump; }, ladder, shroom, get tall() { return tall; }, set(o) { drift = null; if ('cy' in o) cy = o.cy; if ('cp' in o) cp = o.cp; if ('x' in o) { pos.x = o.x; pos.z = o.z; pos.y = ground(o.x, o.z); } }, get state() { return { sink, diving, wade, air, v: speed + glide, x: pos.x, z: pos.z, cy, fps, ratio, drift: !!drift, climb: climb && climb.h, hop: !!hop }; } };
 addEventListener('resize', resize); resize();
 await Promise.all(['600 40px Assistant', '400 30px Assistant'].map(x => document.fonts.load(x, 'אבג abc')));
-try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } { const k = ladder.place(cards, cards.keepOff); if (k) cards.keepOff.push(k); } ui.refresh(); ui.ready();
+try { for (const it of await store.list()) cards.add(it); } catch (e) { $('help').textContent = e.message; } { const k = ladder.place(cards, cards.keepOff); if (k) cards.keepOff.push(k); } { const k = shroom.place(cards, cards.keepOff); if (k) cards.keepOff.push(k); } ui.refresh(); ui.ready();
 step(.016); requestAnimationFrame(frame); document.body.classList.add('loaded');
