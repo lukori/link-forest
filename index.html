@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=88">
+<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=89">
 <script>if(location.protocol==='file:')addEventListener('DOMContentLoaded',()=>{document.body.classList.add('loaded');document.getElementById('help').textContent='היער צריך שרת קטן: לחיצה כפולה על הקובץ ״לפתוח את היער״ שבתיקייה.'})</script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./js/params.js":"./js/params.js?v=88","./js/rock.js":"./js/rock.js?v=88","./js/under.js":"./js/under.js?v=88","./js/ladder.js":"./js/ladder.js?v=88","./js/toad.js":"./js/toad.js?v=88","./js/shroom.js":"./js/shroom.js?v=88","./js/tramp.js":"./js/tramp.js?v=88","./js/world.js":"./js/world.js?v=88","./js/cards.js":"./js/cards.js?v=88","./js/ui.js":"./js/ui.js?v=88","./js/store.js":"./js/store.js?v=88","./js/config.js":"./js/config.js?v=88"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./js/params.js":"./js/params.js?v=89","./js/rock.js":"./js/rock.js?v=89","./js/under.js":"./js/under.js?v=89","./js/ladder.js":"./js/ladder.js?v=89","./js/toad.js":"./js/toad.js?v=89","./js/shroom.js":"./js/shroom.js?v=89","./js/tramp.js":"./js/tramp.js?v=89","./js/world.js":"./js/world.js?v=89","./js/cards.js":"./js/cards.js?v=89","./js/ui.js":"./js/ui.js?v=89","./js/store.js":"./js/store.js?v=89","./js/cover.js":"./js/cover.js?v=89","./js/config.js":"./js/config.js?v=89"}}</script>
 <canvas id="c" aria-label="יער ברושים"></canvas><div id="fade"></div>
 <p id="help">חצים ללכת, גרירה להסתכל</p><p id="say" role="status"></p>
 <button id="menu" aria-label="רשימה" aria-controls="list" aria-expanded="true"><i></i><i></i></button>
@@ -15,12 +15,13 @@
 <label>קישור<input id="f-url" dir="ltr" inputmode="url" autocomplete="off"></label>
 <label id="row-title">כותרת<input id="f-title" placeholder="אפשר להשאיר ריק, תילקח מהקישור" maxlength="120" dir="auto" autocomplete="off"></label>
 <div id="up"><p>עדיף קישור. המקום לקבצים קטן, וסרטונים אפשר להוסיף רק כקישור.</p>
-<label id="drop"><input id="f-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf,audio/mpeg"><span id="drop-t"></span><button id="drop-x" type="button" aria-label="להסיר קובץ" hidden>×</button></label></div>
+<label id="drop"><input id="f-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,application/pdf,audio/mpeg"><span id="drop-t"></span><button id="drop-x" type="button" aria-label="להסיר קובץ" hidden>×</button></label>
+<label id="cover"><input id="f-cover" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif"><span id="cover-t"></span><button id="cover-x" type="button" aria-label="להסיר את תמונת השער" hidden>×</button></label></div>
 <label>נושא<input id="f-topic" maxlength="40" list="topics" autocomplete="off"><datalist id="topics"></datalist></label>
 <label>תיאור קצר, על הכרטיס<textarea id="f-note" rows="1" maxlength="220"></textarea></label>
 <label>מחשבות<textarea id="f-thoughts" rows="4" maxlength="600" dir="auto"></textarea></label>
 <footer><button id="f-go">להוסיף</button><button type="button" id="f-del" hidden>למחוק</button></footer><p id="f-err" role="alert"></p></form></div>
 <div id="view" class="modal" hidden><button id="view-x" class="x" aria-label="לסגור">×</button><figure><div id="view-body"></div><figcaption id="view-cap"></figcaption></figure></div>
 <div id="debug" dir="ltr" hidden></div>
-<script type="module" src="js/main.js?v=88"></script>
+<script type="module" src="js/main.js?v=89"></script>
 </html>

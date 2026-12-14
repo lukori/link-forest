@@ -35,14 +35,16 @@ export class UI {
   }
   canEdit(it) { return !this.app.store.readOnly && this.app.store.canEdit(it.id); }
   // the form writes a new card, or changes an existing one
-  fill(it) { this.it = it || null; this.file = null; $('f-file').value = ''; for (const k of ['url', 'title', 'topic', 'note', 'thoughts']) $('f-' + k).value = it ? it[k] || '' : ''; if (it) $('f-name').value = it.name; $('f-del').hidden = !it; $('f-go').textContent = it ? 'לשמור' : 'להוסיף'; this.unsure(); this.show(); }
+  fill(it) { this.it = it || null; this.file = this.cover = null; $('f-file').value = $('f-cover').value = ''; for (const k of ['url', 'title', 'topic', 'note', 'thoughts']) $('f-' + k).value = it ? it[k] || '' : ''; if (it) $('f-name').value = it.name; $('f-del').hidden = !it; $('f-go').textContent = it ? 'לשמור' : 'להוסיף'; this.unsure(); this.show(); }
   unsure() { clearTimeout(this.sure); this.sure = 0; $('f-del').textContent = 'למחוק'; }
   edit(it) { if (!this.canEdit(it)) return; if (innerWidth < 700) this.toggle(false); this.fill(it); $('f-err').textContent = ''; $('form-wrap').hidden = false; $('form').scrollTop = 0; }
   plant() { if (this.app.store.readOnly) return; if (this.it) { this.fill(null); $('f-name').value = ''; } $('form-wrap').hidden = false; $('f-err').textContent = ''; $('f-name').value ||= localStorage.getItem('forest-writer') || ''; if (matchMedia('(hover:hover)').matches) ($('f-name').value ? $('f-url') : $('f-name')).focus({ preventScroll: true }); }
   form() {
-    const form = $('form'), drop = $('drop'), inp = $('f-file'); this.file = null;
-    const show = this.show = () => { $('drop-t').textContent = this.file ? this.file.name : this.it && this.it.file ? 'להחליף את הקובץ' : 'לצרף תמונה, PDF או שמע'; $('drop-x').hidden = !this.file; };
+    const form = $('form'), drop = $('drop'), inp = $('f-file'), cin = $('f-cover'); this.file = this.cover = null;
+    const show = this.show = () => { $('drop-t').textContent = this.file ? this.file.name : this.it && this.it.file ? 'להחליף את הקובץ' : 'לצרף תמונה, PDF או שמע'; $('drop-x').hidden = !this.file; $('cover-t').textContent = this.cover ? this.cover.name : this.it && this.it.img ? 'להחליף את תמונת השער' : 'תמונת שער (לא חובה)'; $('cover-x').hidden = !this.cover; };
     const take = f => { const bad = /^video\//.test(f.type) || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(f.name) ? 'סרטונים אפשר להוסיף רק כקישור' : !/^(image\/(jpeg|png|webp|gif|avif)|application\/pdf|audio\/mpeg)$/.test(f.type) ? 'סוג הקובץ לא נתמך' : f.size > (/^image\/(jpeg|png|webp)$/.test(f.type) ? 40e6 : 10e6) ? 'הקובץ גדול מ־10 מ״ב, עדיף קישור' : ''; if (bad) { $('f-err').textContent = bad; inp.value = ''; return; } this.file = f; $('f-err').textContent = ''; show(); };
+    // the cover picture: any photo; without one a PDF gets its first page
+    cin.onchange = () => { const f = cin.files[0]; if (!f) return; if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(f.type)) { $('f-err').textContent = 'תמונת השער צריכה להיות תמונה'; cin.value = ''; return; } if (f.size > 40e6) { $('f-err').textContent = 'התמונה גדולה מדי'; cin.value = ''; return; } this.cover = f; $('f-err').textContent = ''; show(); }; $('cover-x').onclick = e => { e.preventDefault(); this.cover = null; cin.value = ''; show(); };
     show(); inp.onchange = () => inp.files[0] && take(inp.files[0]); $('drop-x').onclick = e => { e.preventDefault(); this.file = null; inp.value = ''; show(); };
     addEventListener('dragover', e => { e.preventDefault(); if ($('form-wrap').hidden) this.plant(); drop.classList.add('over'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) drop.classList.remove('over'); });
     addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); if (this.app.store.readOnly) return; const f = e.dataTransfer.files[0]; if (f) take(f); else { const u = e.dataTransfer.getData('text/uri-list') || e.dataTransfer.getData('text/plain'); if (u) $('f-url').value = u.trim(); } });
@@ -51,7 +53,7 @@ export class UI {
     form.onsubmit = async e => {
       e.preventDefault(); const name = $('f-name').value.trim(), url = $('f-url').value.trim(), err = $('f-err'); if (!name) { err.textContent = 'חסר השם שלך'; $('f-name').focus(); return; } const cur = this.it; if (cur && !$('f-title').value.trim()) { err.textContent = 'חסרה כותרת'; $('f-title').focus(); return; } if (!url && !this.file && !(cur && cur.file)) { err.textContent = 'צריך קישור או קובץ'; $('f-url').focus(); return; }
       const b = $('f-go'); b.disabled = true; if (!cur) localStorage.setItem('forest-writer', name);
-      try { let file, fileName; if (this.file) { fileName = this.file.name; file = await pack(this.file); } await (cur ? d => this.app.change(cur, d) : this.app.plant)({ name, url, title: $('f-title').value.trim(), topic: $('f-topic').value.trim(), note: $('f-note').value.trim(), thoughts: $('f-thoughts').value.trim(), file, fileName }); this.fill(null); if (cur) $('f-name').value = ''; this.closeAll(); }
+      try { let file, fileName; if (this.file) { fileName = this.file.name; file = await pack(this.file); } const cover = this.cover ? await pack(this.cover) : null; await (cur ? d => this.app.change(cur, d) : this.app.plant)({ name, url, title: $('f-title').value.trim(), topic: $('f-topic').value.trim(), note: $('f-note').value.trim(), thoughts: $('f-thoughts').value.trim(), file, fileName, cover }); this.fill(null); if (cur) $('f-name').value = ''; this.closeAll(); }
       catch (x) { err.textContent = x.message; } b.disabled = false;
     };
   }
