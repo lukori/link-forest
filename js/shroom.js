@@ -1,6 +1,6 @@
 // A fairy-tale mushroom: a red cap with white dots on a white stem with a little skirt. It grows somewhere in the forest.
 // Step on it and it is gone, and you grow tall, nearly to the treetops, for a few seconds (main.js does the growing).
-// M brings it into view in front of you. Once eaten it comes back home after a while, when you are far from it.
+// M brings it into view in front of you. Once eaten it comes back home after 15 seconds (40 until v89), once you are 12 m away (22 until v89).
 import * as THREE from 'three';
 import { height, lakeNear } from './world.js';
 const SPOT = [18, -12],        // its home, more or less: a free place is found near here
@@ -34,7 +34,7 @@ export class Shroom {
   // true on the moment you step on it
   update(dt, p, canEat) {
     if (this.pop > 0) { this.pop += dt / .28; const u = Math.min(1, this.pop); this.body.scale.set(1 + .35 * u, Math.max(.001, 1 - u), 1 + .35 * u); if (u >= 1) { this.pop = 0; this.g.visible = false; } return false; }
-    if (!this.on) { if (!this.home) return false; this.away += dt; if (this.away > 40 && Math.hypot(p.x - this.home[0], p.z - this.home[1]) > 22) this.put(...this.home); return false; }
+    if (!this.on) { if (!this.home) return false; this.away += dt; if (this.away > 15 && Math.hypot(p.x - this.home[0], p.z - this.home[1]) > 12) this.put(...this.home); return false; }
     if (canEat && Math.hypot(p.x - this.x, p.z - this.z) < .5) { this.on = false; this.pop = .001; this.away = 0; return true; }
     return false; }
 }

@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { height, lakeNear } from './world.js';
 const R = 1.3, MAT = .84, TOP = .42;
-const SPOTS = [[-5, -20], [36, 24], [-44, -14], [8, -58], [-18, 58]];   // the first stands among the cards
+const SPOTS = [[-5, -20], [36, 24], [-44, -14], [8, -58], [-18, 58],   // the first stands among the cards
+  [88, -41], [-88, 41], [-56, -79], [41, 88], [96, 17], [-96, -17], [56, -79], [44, -21], [74, 62], [0, 97]];   // from v90: three times as many, spread far apart (clear of cards, lakes, the boulder, the ladder tree and the mushroom)
 const keep = (m, a) => { const old = m.onBeforeCompile; m.onBeforeCompile = s => { old && old(s); s.fragmentShader = s.fragmentShader.replace('#include <dithering_fragment>', `#include <dithering_fragment>\n gl_FragColor.a=mix(${a.toFixed(2)},1.,fF);`); }; return m; };   // how much of its own colour it keeps
 function pad() {                                // the gathered pink cover, with folds toward the mat
   const N = 400, P = [], I = [], C = [], prof = [[R - .03, TOP - .2], [R, TOP - .17], [R + .015, TOP - .06], [R - .03, TOP + .005], [R - .16, TOP + .03], [MAT + .12, TOP + .012], [MAT, TOP - .012]], k = prof.length;
