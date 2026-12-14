@@ -1,9 +1,9 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=86">
+<title>יער</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css?v=87">
 <script>if(location.protocol==='file:')addEventListener('DOMContentLoaded',()=>{document.body.classList.add('loaded');document.getElementById('help').textContent='היער צריך שרת קטן: לחיצה כפולה על הקובץ ״לפתוח את היער״ שבתיקייה.'})</script>
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./js/params.js":"./js/params.js?v=86","./js/rock.js":"./js/rock.js?v=86","./js/under.js":"./js/under.js?v=86","./js/ladder.js":"./js/ladder.js?v=86","./js/toad.js":"./js/toad.js?v=86","./js/shroom.js":"./js/shroom.js?v=86","./js/tramp.js":"./js/tramp.js?v=86","./js/world.js":"./js/world.js?v=86","./js/cards.js":"./js/cards.js?v=86","./js/ui.js":"./js/ui.js?v=86","./js/store.js":"./js/store.js?v=86","./js/config.js":"./js/config.js?v=86"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/addons/","./js/params.js":"./js/params.js?v=87","./js/rock.js":"./js/rock.js?v=87","./js/under.js":"./js/under.js?v=87","./js/ladder.js":"./js/ladder.js?v=87","./js/toad.js":"./js/toad.js?v=87","./js/shroom.js":"./js/shroom.js?v=87","./js/tramp.js":"./js/tramp.js?v=87","./js/world.js":"./js/world.js?v=87","./js/cards.js":"./js/cards.js?v=87","./js/ui.js":"./js/ui.js?v=87","./js/store.js":"./js/store.js?v=87","./js/config.js":"./js/config.js?v=87"}}</script>
 <canvas id="c" aria-label="יער ברושים"></canvas><div id="fade"></div>
 <p id="help">חצים ללכת, גרירה להסתכל</p><p id="say" role="status"></p>
 <button id="menu" aria-label="רשימה" aria-controls="list" aria-expanded="true"><i></i><i></i></button>
@@ -11,7 +11,7 @@
 <a id="switch" href="https://lukori.github.io/link-sea/" aria-label="לעבור לים" title="לעבור לים"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 6q2-2.6 4 0t4 0 4 0 4 0M2 10.5q2-2.6 4 0t4 0 4 0 4 0M2 15q2-2.6 4 0t4 0 4 0 4 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></a>
 <button id="add" aria-label="להוסיף כרטיס" title="להוסיף כרטיס"><i></i><i></i></button>
 <div id="form-wrap" class="modal" hidden><form id="form" novalidate aria-label="כרטיס"><button type="button" id="form-x" class="x" aria-label="לסגור">×</button>
-<label>השם שלך<input id="f-name" maxlength="60" autocomplete="name"></label>
+<label>השם שלך<input id="f-name" maxlength="60" autocomplete="name" placeholder="מי מוסיף את הכרטיס"></label>
 <label>קישור<input id="f-url" dir="ltr" inputmode="url" autocomplete="off"></label>
 <label id="row-title">כותרת<input id="f-title" placeholder="אפשר להשאיר ריק, תילקח מהקישור" maxlength="120" dir="auto" autocomplete="off"></label>
 <div id="up"><p>עדיף קישור. המקום לקבצים קטן, וסרטונים אפשר להוסיף רק כקישור.</p>
@@ -22,5 +22,5 @@
 <footer><button id="f-go">להוסיף</button><button type="button" id="f-del" hidden>למחוק</button></footer><p id="f-err" role="alert"></p></form></div>
 <div id="view" class="modal" hidden><button id="view-x" class="x" aria-label="לסגור">×</button><figure><div id="view-body"></div><figcaption id="view-cap"></figcaption></figure></div>
 <div id="debug" dir="ltr" hidden></div>
-<script type="module" src="js/main.js?v=86"></script>
+<script type="module" src="js/main.js?v=87"></script>
 </html>
