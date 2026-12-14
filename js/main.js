@@ -91,12 +91,13 @@ const ui = new UI({ store, cards, goTo,
 function startLeap(T) { const far = cards.list.filter(c => Math.hypot(c.it.x - T.x, c.it.z - T.z) > 15), pool = far.length ? far : cards.list, c = pool[Math.floor(Math.random() * pool.length)], H = calm ? Math.min(2, P.jump) : P.jump, tilt = calm ? 0 : 1;
   if (c) { const S = cards.stand(c), a = c.it.rot || 0; if (!c.tex) cards.load(c); jump = { t: T, k: 0, y: 0, up: 0, x0: pos.x, z0: pos.z, x: c.it.x + Math.sin(a) * S.d, z: c.it.z + Math.cos(a) * S.d, H, tilt, yaw: wrap(a - cy), yd: 0, p0: cp, pe: S.p, card: c, go: [.12, 1.92], turn: [.3, 1.8] }; }
   else { const [x, z] = tramps.beside(T, cy, world, cards); jump = { t: T, k: 0, y: 0, up: 0, x0: pos.x, z0: pos.z, x, z, H, tilt, yaw: 0, yd: 0, go: [.75, 1.95], turn: [.1, 1] }; }
-  tramps.armed = false; speed = side = glide = glideX = turn = sprint = 0; T.hold = 0; }
+  jump.flip = T.flip && !calm; jump.fa = 0; tramps.armed = false; speed = side = glide = glideX = turn = sprint = 0; T.hold = 0; }
 function leap(dt) {
   const J = jump, PRE = .26, T = P.jumptime; J.k += dt; const s = (a, b, v) => { const q = Math.max(0, Math.min(1, (v - a) / (b - a))); return q * q * (3 - 2 * q); };
   if (J.k < PRE) { const q = J.k / PRE; J.y = -.34 * Math.sin(q * Math.PI * .75) / Math.sin(Math.PI * .5); pos.x += (J.t.x - pos.x) * Math.min(1, dt * 9); pos.z += (J.t.z - pos.z) * Math.min(1, dt * 9); J.t.hold = Math.max(0, -J.y); J.x0 = pos.x; J.z0 = pos.z; J.y0 = J.y; return 0; }
   if (J.t.hold !== undefined) { delete J.t.hold; J.up = 1; }
   const u = (J.k - PRE) / T, w = Math.abs(1 - u); if (u >= 2) { pos.x = J.x; pos.z = J.z; jump = null; J.up = 0; kneeV = -2.6; world.clearAir = 1; return 0; }
+  J.fa = J.flip ? 6.2832 * s(.3, 1.55, u) : 0;   // the yellow trampoline: one full forward somersault while in the air
   J.y = J.H * (1 - Math.pow(w, 2.2)) + J.y0 * Math.max(0, 1 - u * 6) + .3 * Math.max(0, 1 - u); const e = s(J.go[0], J.go[1], u); pos.x = J.x0 + (J.x - J.x0) * e; pos.z = J.z0 + (J.z - J.z0) * e;
   { const y = J.yaw * s(J.turn[0], J.turn[1], u); if (J.card) cp = J.p0 + (J.pe - J.p0) * s(.9, 1.9, u); cy += y - J.yd; J.yd = y; } const look = s(.18, .85, u) * (1 - s(1.1, 1.85, u)) * J.tilt; world.clearAir = 1 - .62 * s(.2, .9, u) * (1 - s(1.1, 1.8, u)); return look;
 }
@@ -136,7 +137,7 @@ function step(dt) {
   const up = (calm ? 0 : want * P.lift), w = (up > air ? P.rise : P.fall) * (drift ? 1.9 : 1), sd = Math.exp(-w * dt), sx2 = air - up, tmp = (airV + w * sx2) * dt; airV = (airV - w * tmp) * sd; air = up + (sx2 + tmp) * sd; if (air < 0) air = airV = 0; const fl = Math.min(1, air / 1.2);
   // the mushroom: step on it and you grow nearly to the treetops, stay up there a few seconds, then shrink back
   if (shroom.update(dt, pos, !jump && !drift && !climb && !hop)) tall = 0; let G = 0; if (tall !== null) { tall += dt; const UP = 1.1, DOWN = 1.6, e = q => q * q * (3 - 2 * q); G = tall < UP ? e(tall / UP) : tall < UP + P.growtime ? 1 : tall < UP + P.growtime + DOWN ? 1 - e((tall - UP - P.growtime) / DOWN) : (tall = null, 0); }
-  camera.position.set(pos.x, pos.y + P.eye + G * P.grow + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp - G * P.growlook + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
+  camera.position.set(pos.x, pos.y + P.eye + G * P.grow + air + knee + (jump ? jump.y : 0) + Math.sin(t * 1.1) * .05 * fl + Math.sin(bob) * .025 * m * (1 - fl) + Math.sin(t * .7) * .008, pos.z); { const wl = waterAt(pos.x, pos.z); if (sink > .001 && wl > -90) { const y = Math.min(wl - .32, ground(pos.x, pos.z) + 1) + Math.sin(t * .9) * .03; camera.position.y += (y - camera.position.y) * sink; } } kneeV += (-knee * 130 - kneeV * 15) * dt; knee += kneeV * dt; camera.rotation.set(cp - G * P.growlook - (jump ? jump.fa : 0) + (-P.tilt - cp) * look - air * .022 + knee * .25 + Math.sin(t * .5) * .0015, cy, 0, 'YXZ');
   toad.update(dt, pos, cy, wide(), !jump && !drift && Math.abs(v) < 2.5);
   { const k = camera.position.y > waterAt(pos.x, pos.z) + .02 ? 0 : sink; world.under = k; under.update(dt, pos, k); }   // once your eyes are above the surface, the water looks like it does from outside
   ladder.sign(camera, climb ? Math.max(0, Math.min(1, (climb.h - (ladder.top - ladder.g0) + 1.2) / .8)) : 0, dt);
