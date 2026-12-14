@@ -38,7 +38,7 @@ export class UI {
   fill(it) { this.it = it || null; this.file = null; $('f-file').value = ''; for (const k of ['url', 'title', 'topic', 'note', 'thoughts']) $('f-' + k).value = it ? it[k] || '' : ''; if (it) $('f-name').value = it.name; $('f-del').hidden = !it; $('f-go').textContent = it ? 'לשמור' : 'להוסיף'; this.unsure(); this.show(); }
   unsure() { clearTimeout(this.sure); this.sure = 0; $('f-del').textContent = 'למחוק'; }
   edit(it) { if (!this.canEdit(it)) return; if (innerWidth < 700) this.toggle(false); this.fill(it); $('f-err').textContent = ''; $('form-wrap').hidden = false; $('form').scrollTop = 0; }
-  plant() { if (this.app.store.readOnly) return; if (this.it) { this.fill(null); $('f-name').value = ''; } $('form-wrap').hidden = false; $('f-err').textContent = ''; $('f-name').value ||= localStorage.getItem('forest-name') || ''; if (matchMedia('(hover:hover)').matches) ($('f-name').value ? $('f-url') : $('f-name')).focus({ preventScroll: true }); }
+  plant() { if (this.app.store.readOnly) return; if (this.it) { this.fill(null); $('f-name').value = ''; } $('form-wrap').hidden = false; $('f-err').textContent = ''; $('f-name').value ||= localStorage.getItem('forest-writer') || ''; if (matchMedia('(hover:hover)').matches) ($('f-name').value ? $('f-url') : $('f-name')).focus({ preventScroll: true }); }
   form() {
     const form = $('form'), drop = $('drop'), inp = $('f-file'); this.file = null;
     const show = this.show = () => { $('drop-t').textContent = this.file ? this.file.name : this.it && this.it.file ? 'להחליף את הקובץ' : 'לצרף תמונה, PDF או שמע'; $('drop-x').hidden = !this.file; };
@@ -50,7 +50,7 @@ export class UI {
     $('f-del').onclick = async () => { if (!this.sure) { $('f-del').textContent = 'למחוק לתמיד?'; this.sure = setTimeout(() => this.unsure(), 4000); return; } const it = this.it; $('f-del').disabled = true; try { await this.app.remove(it.id); this.fill(null); $('f-name').value = ''; this.closeAll(); } catch (e) { $('f-err').textContent = e.message; } $('f-del').disabled = false; this.unsure(); };
     form.onsubmit = async e => {
       e.preventDefault(); const name = $('f-name').value.trim(), url = $('f-url').value.trim(), err = $('f-err'); if (!name) { err.textContent = 'חסר השם שלך'; $('f-name').focus(); return; } const cur = this.it; if (cur && !$('f-title').value.trim()) { err.textContent = 'חסרה כותרת'; $('f-title').focus(); return; } if (!url && !this.file && !(cur && cur.file)) { err.textContent = 'צריך קישור או קובץ'; $('f-url').focus(); return; }
-      const b = $('f-go'); b.disabled = true; if (!cur) localStorage.setItem('forest-name', name);
+      const b = $('f-go'); b.disabled = true; if (!cur) localStorage.setItem('forest-writer', name);
       try { let file, fileName; if (this.file) { fileName = this.file.name; file = await pack(this.file); } await (cur ? d => this.app.change(cur, d) : this.app.plant)({ name, url, title: $('f-title').value.trim(), topic: $('f-topic').value.trim(), note: $('f-note').value.trim(), thoughts: $('f-thoughts').value.trim(), file, fileName }); this.fill(null); if (cur) $('f-name').value = ''; this.closeAll(); }
       catch (x) { err.textContent = x.message; } b.disabled = false;
     };
