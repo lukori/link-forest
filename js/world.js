@@ -75,7 +75,7 @@ function pineTrunk() {
   tube([[0, -.3, 0], [.12, 2, .1], [-.15, 4, 0], [.2, 5.6, 0], [.4, 6.9, 0]], .27, .1, .4);   // the trunk goes on up into the crown and narrows there (it used to stop at 5.6, short of the crown) tube([[.1, 5, 0], [.4, 6, .1], [.5, 7, 0]], .15, .06); tube([[0, 4.6, 0], [-.6, 5.7, .5], [-1.1, 6.5, .9]], .1, .04); tube([[.1, 5, 0], [1, 5.8, -.5], [1.8, 6.4, -.9]], .1, .04);
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.setAttribute('au', new THREE.Float32BufferAttribute(A, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
 }
-const giveWay = 'transformed.xz*=mix(.04,1.,max(step(length(instanceMatrix[3].xz-uKeep),.05),smoothstep(.35,1.5,length(instanceMatrix[3].xz-cameraPosition.xz))));';   // trees give way to the visitor (all but the ladder tree, at uKeep)
+const giveWay = 'transformed.xz*=mix(.04,1.,max(step(length(instanceMatrix[3].xz-uKeep),.05),smoothstep(.35,1.5+2.6*smoothstep(2.5,6.,cameraPosition.y-instanceMatrix[3].y),length(instanceMatrix[3].xz-cameraPosition.xz))));';   // trees give way to the visitor (all but the ladder tree, at uKeep); wider when you are up high (running on, or after the mushroom), so the crowns don't fill the view
 // brown bark: grooves running up the trunk (sampled on a circle, so there is no seam)
 function barkMat() {
   const m = new THREE.MeshLambertMaterial();
